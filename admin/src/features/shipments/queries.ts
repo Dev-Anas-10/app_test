@@ -1,6 +1,6 @@
 import 'server-only';
 import { query } from '@/lib/db';
-import type { OrderStatus, ShipmentStatus } from '@/lib/labels';
+import type { OrderStatus, PaymentPlan, ShipmentStatus } from '@/lib/labels';
 import { likePattern } from '@/features/orders/filters';
 
 export interface Shipment {
@@ -84,6 +84,9 @@ export interface ShipmentOrder {
   customer_notes: string | null;
   source_url: string;
   total_egp: number;
+  payment_plan: PaymentPlan | null;
+  /** Cash the courier has to collect. */
+  left_egp: number;
   pieces: number;
   items: { name: string; size: string | null; quantity: number; url: string | null }[];
 }
@@ -91,6 +94,11 @@ export interface ShipmentOrder {
 const SELECT_SHIPMENT_ORDERS = `
   SELECT o.id, o.order_number, o.status, o.customer_name, o.customer_phone,
          o.shipping_governorate, o.shipping_address, o.customer_notes, o.source_url, o.total_egp,
+         o.payment_plan,
+         greatest(0, o.total_egp - (
+           SELECT coalesce(sum(p.amount_egp), 0) FROM payments p
+           WHERE p.order_id = o.id AND p.status = 'verified'
+         )) AS left_egp,
          content.pieces, content.items
   FROM orders o
   CROSS JOIN LATERAL (

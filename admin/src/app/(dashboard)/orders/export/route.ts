@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/auth';
 import { csvResponse } from '@/lib/csv';
 import { formatDateTime } from '@/lib/dates';
 import { isUuid } from '@/lib/form';
-import { ORDER_STATUS, PAYMENT_METHOD } from '@/lib/labels';
+import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_PLAN } from '@/lib/labels';
 
 export async function GET(request: Request): Promise<Response> {
   await requireAdmin();
@@ -33,6 +33,7 @@ export async function GET(request: Request): Promise<Response> {
       'رسوم الخدمة (ج.م)',
       'الشحن (ج.م)',
       'الإجمالي (ج.م)',
+      'نوع الدفع',
       'المدفوع (ج.م)',
       'الباقي (ج.م)',
       'طريقة الدفع',
@@ -56,6 +57,7 @@ export async function GET(request: Request): Promise<Response> {
       order.service_fee_egp,
       order.shipping_fee_egp,
       order.total_egp,
+      order.payment_plan && PAYMENT_PLAN[order.payment_plan].label,
       order.paid_egp,
       Math.max(0, order.total_egp - order.paid_egp),
       order.payment_methods?.map((method) => PAYMENT_METHOD[method]).join('، ') ?? null,

@@ -18,7 +18,7 @@ export const ORDER_STATUS: Record<
 > = {
   pending_review: {
     label: 'في المراجعة',
-    description: 'المشرف بيراجع التوافر والمقاسات والأسعار.',
+    description: 'المشرف بيراجع التوافر والمقاسات والأسعار. أول ما يوافق هتقدري تدفعي من هنا.',
     group: 'review',
   },
   awaiting_payment: {
@@ -27,8 +27,8 @@ export const ORDER_STATUS: Record<
     group: 'approved',
   },
   payment_under_review: {
-    label: 'بنراجع الدفع',
-    description: 'وصلتنا بيانات التحويل وبنتأكد منها.',
+    label: 'في انتظار تأكيد الدفع',
+    description: 'وصلتنا بيانات التحويل، والمشرف بيتأكد من المبلغ.',
     group: 'approved',
   },
   paid: {

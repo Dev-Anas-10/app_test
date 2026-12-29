@@ -6,8 +6,15 @@ import { recordOrderEvent } from '@/features/orders/events';
 import { type ActionState, UserError, runAction } from '@/lib/action';
 import { requireAdmin } from '@/lib/auth';
 import { query, transaction } from '@/lib/db';
-import { optionalText, optionalUrl, requiredNumber, requiredText } from '@/lib/form';
-import { PAYMENT_METHOD, isKeyOf } from '@/lib/labels';
+import {
+  optionalDate,
+  optionalNumber,
+  optionalText,
+  optionalUrl,
+  requiredNumber,
+  requiredText,
+} from '@/lib/form';
+import { ACCOUNT_METHOD, isKeyOf } from '@/lib/labels';
 
 interface Pricing {
   rate: number;
@@ -148,6 +155,35 @@ export async function updateSupport(_state: ActionState, form: FormData): Promis
   return result;
 }
 
+/** Updates the bar on the homepage about the shipment that closes next. */
+export async function updateShipmentNotice(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const result = await runAction(async () => {
+    const enabled = form.get('enabled') === 'on';
+    const message = optionalText(form, 'text');
+    if (enabled && !message) throw new UserError('اكتب نص الشريط الأول.');
+    await query(
+      `UPDATE store_settings
+       SET shipment_notice_enabled = $1, shipment_notice_text = $2,
+           shipment_notice_percent = $3, shipment_notice_closes_on = $4`,
+      [
+        enabled,
+        message,
+        optionalNumber(form, 'percent', 'نسبة الاكتمال', { min: 0, max: 100, integer: true }),
+        optionalDate(form, 'closesOn', 'تاريخ القفل'),
+      ],
+    );
+    return enabled ? 'تم الحفظ، والشريط ظاهر للعملاء.' : 'تم الحفظ، والشريط مخفي.';
+  });
+
+  revalidatePath('/settings');
+  return result;
+}
+
 /** Adds a payment account, or updates it when `accountId` is given. */
 export async function savePaymentAccount(
   accountId: string | null,
@@ -158,7 +194,7 @@ export async function savePaymentAccount(
 
   const result = await runAction(async () => {
     const method = form.get('method');
-    if (!isKeyOf(PAYMENT_METHOD, method)) throw new UserError('اختار طريقة الدفع.');
+    if (!isKeyOf(ACCOUNT_METHOD, method)) throw new UserError('اختار طريقة الدفع.');
     const values = [
       method,
       requiredText(form, 'identifier', 'رقم المحفظة أو عنوان إنستاباي'),

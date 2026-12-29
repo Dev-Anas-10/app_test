@@ -3,7 +3,7 @@ import { getShipment, listShipmentOrders } from '@/features/shipments/queries';
 import { requireAdmin } from '@/lib/auth';
 import { csvResponse } from '@/lib/csv';
 import { isUuid } from '@/lib/form';
-import { ORDER_STATUS, SHIPMENT_STATUS } from '@/lib/labels';
+import { ORDER_STATUS, PAYMENT_PLAN, SHIPMENT_STATUS } from '@/lib/labels';
 
 export async function GET(
   _request: Request,
@@ -35,6 +35,8 @@ export async function GET(
       'روابط المنتجات',
       'رابط السلة',
       'الإجمالي (ج.م)',
+      'نوع الدفع',
+      'مطلوب تحصيله عند الاستلام (ج.م)',
     ],
     orders.map((order) => [
       shipment.name,
@@ -56,6 +58,8 @@ export async function GET(
       order.items.map((item) => item.url).filter(Boolean).join(' ; '),
       order.source_url,
       order.total_egp,
+      order.payment_plan && PAYMENT_PLAN[order.payment_plan].label,
+      order.left_egp,
     ]),
   );
 }

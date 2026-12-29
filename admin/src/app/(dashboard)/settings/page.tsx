@@ -1,14 +1,19 @@
 import type { Metadata } from 'next';
 import { ActionForm } from '@/components/ActionForm';
 import { Badge, Card, Field, PageHeader } from '@/components/ui';
-import { savePaymentAccount, updatePricing, updateSupport } from '@/features/settings/actions';
+import {
+  savePaymentAccount,
+  updatePricing,
+  updateShipmentNotice,
+  updateSupport,
+} from '@/features/settings/actions';
 import {
   type PaymentAccount,
   getSettings,
   listPaymentAccounts,
 } from '@/features/settings/queries';
 import { requireAdmin } from '@/lib/auth';
-import { PAYMENT_METHOD } from '@/lib/labels';
+import { ACCOUNT_METHOD } from '@/lib/labels';
 
 export const metadata: Metadata = { title: 'الإعدادات' };
 
@@ -94,7 +99,7 @@ export default async function SettingsPage() {
           {accounts.map((account) => (
             <details key={account.id} className="card">
               <summary>
-                {PAYMENT_METHOD[account.method]}: <bdi>{account.account_identifier}</bdi>{' '}
+                {ACCOUNT_METHOD[account.method]}: <bdi>{account.account_identifier}</bdi>{' '}
                 <Badge
                   label={account.is_active ? 'مفعّل' : 'متوقف'}
                   tone={account.is_active ? 'success' : 'neutral'}
@@ -108,6 +113,53 @@ export default async function SettingsPage() {
             <PaymentAccountForm />
           </details>
         </div>
+      </Card>
+
+      <Card
+        title="شريط الشحنة في الصفحة الرئيسية"
+        hint="بيعرّف العملاء إن في شحنة قربت تقفل. سيب النسبة أو التاريخ فاضي لو مش عايزه يظهر."
+      >
+        <ActionForm action={updateShipmentNotice}>
+          <label className="check">
+            <input
+              type="checkbox"
+              name="enabled"
+              defaultChecked={settings.shipment_notice_enabled}
+            />
+            إظهار الشريط للعملاء
+          </label>
+          <div className="formGrid">
+            <Field label="النص">
+              <input
+                name="text"
+                maxLength={120}
+                placeholder="مثال: شحنة يناير قربت تقفل، الحقي اطلبي"
+                defaultValue={settings.shipment_notice_text ?? ''}
+              />
+            </Field>
+            <Field label="الشحنة اكتملت بنسبة (%)" hint="لو كتبت 80، العميل هيشوف «باقي 20%».">
+              <input
+                name="percent"
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={settings.shipment_notice_percent ?? ''}
+              />
+            </Field>
+            <Field label="تاريخ قفل الشحنة" hint="الأيام الباقية بتتحسب لوحدها، والشريط بيختفي بعده.">
+              <input
+                name="closesOn"
+                type="date"
+                defaultValue={settings.shipment_notice_closes_on ?? ''}
+              />
+            </Field>
+          </div>
+          <div className="actions" style={{ marginTop: 16 }}>
+            <button type="submit" className="button primary">
+              حفظ الشريط
+            </button>
+          </div>
+        </ActionForm>
       </Card>
 
       <Card title="بيانات الدعم">
@@ -148,7 +200,7 @@ function PaymentAccountForm({ account }: { account?: PaymentAccount }) {
       <div className="formGrid">
         <Field label="طريقة الدفع">
           <select name="method" defaultValue={account?.method ?? 'instapay'}>
-            {Object.entries(PAYMENT_METHOD).map(([key, label]) => (
+            {Object.entries(ACCOUNT_METHOD).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
               </option>

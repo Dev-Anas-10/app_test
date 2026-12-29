@@ -2,17 +2,18 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { AutoRefresh } from '@/components/AutoRefresh';
 import { Header } from '@/components/home/Header';
 import { StatusBadge } from '@/features/orders/StatusBadge';
 import {
   type OrderDetail,
   type OrderItem,
   type OrderPayment,
+  type TrackingUpdate,
   getOrder,
 } from '@/features/orders/queries';
 import { ORDER_STATUS, ORDER_STEPS, SHIPMENT_STATUS } from '@/features/orders/status';
-import { canPay } from '@/features/payments/queries';
-import { formatDate, formatEgp } from '@/lib/format';
+import { formatDate, formatDateTime, formatEgp } from '@/lib/format';
 import { getUser } from '@/lib/session';
 import styles from '../orders.module.css';
 
@@ -24,15 +25,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   const result = await getOrder((await params).id, user.id);
   if (!result) redirect('/orders');
-  const { order, items, payments } = result;
+  const { order, items, payments, tracking } = result;
 
   const { description, group } = ORDER_STATUS[order.status];
   const currentStep = ORDER_STEPS.findIndex((step) => step.statuses.includes(order.status));
   const reason = order.rejection_reason ?? order.cancellation_reason;
+  const isWaiting = ['pending_review', 'payment_under_review'].includes(order.status);
+  const isConfirmed = ['paid', 'purchasing', 'shipped', 'delivered'].includes(order.status);
+  const isFinished = group === 'closed' || order.status === 'delivered';
 
   return (
     <>
       <Header />
+      {!isFinished && <AutoRefresh seconds={15} />}
       <main className={styles.page}>
         <Link href="/orders">كل طلباتي</Link>
         <div className={styles.row}>
@@ -46,7 +51,19 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <section className={styles.card}>
-          <p>{description}</p>
+          <div className={styles.state}>
+            {isWaiting && <span className={`spinner ${styles.waiting}`} aria-hidden="true" />}
+            <div>
+              <h2>{ORDER_STATUS[order.status].label}</h2>
+              <p>{description}</p>
+              {isWaiting && <p className="muted">الصفحة بتتحدّث لوحدها.</p>}
+            </div>
+          </div>
+          {order.status === 'awaiting_payment' && (
+            <Link href={`/orders/${order.id}/pay`} className="primaryButton">
+              ادفعي دلوقتي
+            </Link>
+          )}
           {reason && <p className={styles.note}>{reason}</p>}
           {order.admin_comment && (
             <p className={styles.note}>
@@ -72,8 +89,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
         </section>
 
-        {group === 'approved' && <PaymentCard order={order} payments={payments} />}
+        {isConfirmed && <TrackingCard updates={tracking} />}
         <DeliveryCard order={order} />
+        {payments.length > 0 && <PaymentCard order={order} payments={payments} />}
 
         <section className={styles.card}>
           <h2>المنتجات ({items.length})</h2>
@@ -111,10 +129,31 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   );
 }
 
+function TrackingCard({ updates }: { updates: TrackingUpdate[] }) {
+  return (
+    <section className={styles.card}>
+      <h2>تتبع الطلب</h2>
+      {updates.length === 0 ? (
+        <p className="muted">أول تحديث من المشرف هيظهر هنا.</p>
+      ) : (
+        <ol className={styles.tracking}>
+          {updates.map((update) => (
+            <li key={update.id}>
+              <p>{update.message}</p>
+              <p className="muted">{formatDateTime(update.created_at)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 const PAYMENT_METHOD = {
   instapay: 'إنستاباي',
   vodafone_cash: 'فودافون كاش',
   other_wallet: 'محفظة',
+  cash_on_delivery: 'كاش عند الاستلام',
 };
 
 const PAYMENT_STATUS = {
@@ -129,16 +168,15 @@ function PaymentCard({ order, payments }: { order: OrderDetail; payments: OrderP
     .reduce((sum, payment) => sum + payment.amount_egp, 0);
   const left = Math.max(0, order.total_egp - paid);
   const latest = payments.at(-1);
-  const showPayButton = canPay({
-    status: order.status,
-    total_egp: order.total_egp,
-    paid_egp: paid,
-    in_review: latest?.status === 'submitted',
-  });
 
   return (
     <section className={styles.card}>
       <h2>الدفع</h2>
+      {order.payment_plan && (
+        <p>
+          {order.payment_plan === 'full' ? 'المبلغ كامل' : 'دفع 50% والباقي عند الاستلام'}
+        </p>
+      )}
       <dl className={styles.totals}>
         {payments.map((payment) => (
           <div key={payment.id}>
@@ -155,7 +193,13 @@ function PaymentCard({ order, payments }: { order: OrderDetail; payments: OrderP
           </div>
         ))}
         <div className={styles.total}>
-          <dt>{left > 0 ? 'الباقي عليكِ' : 'مدفوع بالكامل'}</dt>
+          <dt>
+            {left === 0
+              ? 'مدفوع بالكامل'
+              : order.payment_plan === 'deposit' && paid > 0
+                ? 'الباقي عند الاستلام'
+                : 'لسه ما اتأكدش'}
+          </dt>
           <dd>{formatEgp(left > 0 ? left : paid)}</dd>
         </div>
       </dl>
@@ -163,11 +207,6 @@ function PaymentCard({ order, payments }: { order: OrderDetail; payments: OrderP
         <p className={styles.note}>
           آخر دفعة ما اتأكدتش. {latest.admin_note}
         </p>
-      )}
-      {showPayButton && (
-        <Link href={`/orders/${order.id}/pay`} className="primaryButton">
-          {paid > 0 ? 'ادفعي الباقي' : 'ادفعي دلوقتي'}
-        </Link>
       )}
     </section>
   );

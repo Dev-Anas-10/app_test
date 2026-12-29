@@ -7,6 +7,7 @@ import type {
   OrderEventType,
   OrderStatus,
   PaymentMethod,
+  PaymentPlan,
   PaymentStatus,
 } from '@/lib/labels';
 import { HAS_PAYMENT_TO_REVIEW, type OrderFilters, buildOrderWhere } from './filters';
@@ -32,6 +33,7 @@ export interface OrderRow {
   customer_phone: string | null;
   total_egp: number;
   paid_egp: number;
+  payment_plan: PaymentPlan | null;
   created_at: Date;
   shipment_id: string | null;
   shipment_name: string | null;
@@ -48,7 +50,7 @@ export async function listOrders(
   const [orders, [count]] = await Promise.all([
     query<OrderRow>(
       `SELECT o.id, o.order_number, o.status, o.customer_name, o.customer_phone,
-              o.total_egp, o.created_at, o.shipment_id, s.name AS shipment_name,
+              o.total_egp, o.payment_plan, o.created_at, o.shipment_id, s.name AS shipment_name,
               items.pieces, items.images, ${PAID_EGP} AS paid_egp
        ${ORDER_JOINS}
        CROSS JOIN LATERAL (
@@ -101,6 +103,7 @@ export interface OrderExportRow {
   service_fee_egp: number;
   shipping_fee_egp: number;
   total_egp: number;
+  payment_plan: PaymentPlan | null;
   paid_egp: number;
   payment_methods: PaymentMethod[] | null;
   transaction_references: string | null;
@@ -121,7 +124,7 @@ export async function listOrdersForExport(
             o.shipping_governorate, o.shipping_address, o.customer_notes, o.status,
             s.name AS shipment_name, items.pieces, items.items,
             o.items_subtotal_egp, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
-            ${PAID_EGP} AS paid_egp, payment.payment_methods, payment.transaction_references,
+            o.payment_plan, ${PAID_EGP} AS paid_egp, payment.payment_methods, payment.transaction_references,
             o.source_url
      ${ORDER_JOINS}
      CROSS JOIN LATERAL (
@@ -164,6 +167,7 @@ export interface OrderDetail {
   service_fee_percent: number;
   shipping_fee_egp: number;
   total_egp: number;
+  payment_plan: PaymentPlan | null;
   payment_due_at: Date | null;
   admin_comment: string | null;
   rejection_reason: string | null;
@@ -222,13 +226,19 @@ export interface OrderEvent {
   created_at: Date;
 }
 
+export interface TrackingUpdate {
+  id: string;
+  message: string;
+  created_at: Date;
+}
+
 export async function getOrder(id: string) {
-  const [[order], items, payments, events] = await Promise.all([
+  const [[order], items, payments, tracking, events] = await Promise.all([
     query<OrderDetail>(
       `SELECT o.id, o.order_number, o.status, o.updated_at::text AS version, u.email,
               o.customer_name, o.customer_phone, o.shipping_governorate, o.shipping_address,
               o.customer_notes, o.source_url, o.sar_to_egp_rate, o.profit_margin_percent,
-              o.service_fee_percent, o.shipping_fee_egp, o.total_egp, o.payment_due_at,
+              o.service_fee_percent, o.shipping_fee_egp, o.total_egp, o.payment_plan, o.payment_due_at,
               o.admin_comment, o.rejection_reason, o.reviewed_at,
               reviewer.full_name AS reviewer_name,
               o.cancelled_by, o.cancelled_at, o.cancellation_reason,
@@ -256,6 +266,13 @@ export async function getOrder(id: string) {
        ORDER BY submitted_at DESC`,
       [id],
     ),
+    query<TrackingUpdate>(
+      `SELECT id, message, created_at
+       FROM order_tracking_updates
+       WHERE order_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [id],
+    ),
     query<OrderEvent>(
       `SELECT e.id, e.event_type, e.from_status, e.to_status, e.actor_type,
               actor.full_name AS actor_name, e.note, e.details, e.created_at
@@ -266,5 +283,5 @@ export async function getOrder(id: string) {
       [id],
     ),
   ]);
-  return order ? { order, items, payments, events } : null;
+  return order ? { order, items, payments, tracking, events } : null;
 }

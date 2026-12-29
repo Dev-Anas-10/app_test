@@ -14,3 +14,15 @@ const dateFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
 export function formatDate(value: Date): string {
   return dateFormat.format(value);
 }
+
+const dateTimeFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+  timeZone: 'Africa/Cairo',
+  day: 'numeric',
+  month: 'long',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+export function formatDateTime(value: Date): string {
+  return dateTimeFormat.format(value);
+}

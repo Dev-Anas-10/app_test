@@ -168,6 +168,10 @@
   gap: 16px;
 }
 
+.totals dt bdi {
+  white-space: nowrap;
+}
+
 .totals dd {
   flex-shrink: 0;
   max-width: 60%;
@@ -180,4 +184,68 @@
   border-top: 1px solid var(--line);
   font-size: 1.1875rem;
   font-weight: 600;
+}
+
+/* What is happening now */
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.waiting {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--line);
+  border-top-color: var(--violet);
+}
+
+/* Tracking, newest first */
+
+.tracking {
+  display: grid;
+}
+
+.tracking li {
+  position: relative;
+  padding-block-end: 20px;
+  padding-inline-start: 30px;
+}
+
+.tracking li:last-child {
+  padding-bottom: 0;
+}
+
+.tracking li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-start: 2px;
+  width: 12px;
+  height: 12px;
+  background: #a9a5a3;
+  border-radius: 50%;
+}
+
+.tracking li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block: 24px -4px;
+  inset-inline-start: 7px;
+  width: 2px;
+  background: var(--line);
+}
+
+.tracking li:first-child {
+  font-weight: 600;
+}
+
+.tracking li:first-child::before {
+  background: var(--violet);
+}
+
+.tracking li:first-child :global(.muted) {
+  font-weight: 400;
 }

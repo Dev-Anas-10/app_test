@@ -4,11 +4,19 @@ import { notFound } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { Badge, Card, Details, Field, Ltr, PageHeader } from '@/components/ui';
 import { ReviewItems } from '@/features/orders/ReviewItems';
-import { reviewOrder, reviewPayment, updateDelivery } from '@/features/orders/actions';
+import {
+  addTrackingUpdate,
+  collectRest,
+  deleteTrackingUpdate,
+  reviewOrder,
+  reviewPayment,
+  updateDelivery,
+} from '@/features/orders/actions';
 import {
   type OrderDetail,
   type OrderEvent,
   type Payment,
+  type TrackingUpdate,
   getOrder,
 } from '@/features/orders/queries';
 import { assignOrders } from '@/features/shipments/actions';
@@ -23,6 +31,7 @@ import {
   ORDER_STATUS,
   PAID_STATUSES,
   PAYMENT_METHOD,
+  PAYMENT_PLAN,
   PAYMENT_STATUS,
   isPaid,
 } from '@/lib/labels';
@@ -37,7 +46,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     listShipmentOptions(),
   ]);
   if (!detail) notFound();
-  const { order, items, payments, events } = detail;
+  const { order, items, payments, tracking, events } = detail;
 
   const isOpen = ['pending_review', 'rejected', 'cancelled'].includes(order.status);
   const canReject = ['pending_review', 'awaiting_payment'].includes(order.status);
@@ -50,7 +59,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         title={`طلب ${order.order_number}`}
         description={
           <>
-            {formatDateTime(order.created_at)} <Badge {...ORDER_STATUS[order.status]} />
+            {formatDateTime(order.created_at)} <Badge {...ORDER_STATUS[order.status]} />{' '}
+            {order.payment_plan && <Badge {...PAYMENT_PLAN[order.payment_plan]} />}
           </>
         }
       >
@@ -154,6 +164,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
           {isPaid(order.status) && (
             <>
+              <TrackingCard orderId={order.id} updates={tracking} />
               <DeliveryCard order={order} />
               <ShipmentCard order={order} shipments={shipments} />
             </>
@@ -205,7 +216,11 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
   return (
     <Card
       title="الدفع"
-      hint={left > 0 ? `المدفوع ${formatEgp(paid)}، والباقي ${formatEgp(left)}` : 'مدفوع بالكامل'}
+      hint={
+        left === 0
+          ? 'مدفوع بالكامل'
+          : `المدفوع ${formatEgp(paid)}، والباقي ${formatEgp(left)}${order.payment_plan === 'deposit' ? ' عند الاستلام' : ''}`
+      }
     >
       <div className="stack">
         {payments.map((payment) => {
@@ -279,6 +294,77 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
             </div>
           );
         })}
+        {isPaid(order.status) && left > 0 && (
+          <ActionForm action={collectRest.bind(null, order.id)}>
+            <button
+              type="submit"
+              className="button"
+              data-confirm={`تأكيد إنك استلمت ${formatEgp(left)} كاش من العميل؟`}
+            >
+              تأكيد تحصيل الباقي ({formatEgp(left)})
+            </button>
+          </ActionForm>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+const TRACKING_SUGGESTIONS = [
+  'تم طلب المنتجات من شي إن',
+  'الطلب خرج من مخزن شي إن',
+  'الطلب وصل مصر',
+  'الطلب في التخليص الجمركي',
+  'الطلب وصل مخزننا في القاهرة',
+  'الطلب خرج مع المندوب للتوصيل',
+];
+
+function TrackingCard({ orderId, updates }: { orderId: string; updates: TrackingUpdate[] }) {
+  return (
+    <Card title="تتبع الطلب" hint="كل تحديث بيظهر للعميل في صفحة طلبه بالتاريخ والوقت.">
+      <div className="stack">
+        {/* The key empties the field after each new update. */}
+        <ActionForm key={updates.length} action={addTrackingUpdate.bind(null, orderId)}>
+          <Field label="تحديث جديد">
+            <input
+              name="message"
+              list="tracking-suggestions"
+              autoComplete="off"
+              maxLength={300}
+              required
+              placeholder="مثال: الطلب وصل مخزننا في القاهرة"
+            />
+          </Field>
+          <datalist id="tracking-suggestions">
+            {TRACKING_SUGGESTIONS.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+          <div className="actions" style={{ marginTop: 12 }}>
+            <button type="submit" className="button primary">
+              إضافة التحديث
+            </button>
+          </div>
+        </ActionForm>
+        {updates.length > 0 && (
+          <ol className="timeline">
+            {updates.map((update) => (
+              <li key={update.id}>
+                <p className="strong">{update.message}</p>
+                <p className="muted small">{formatDateTime(update.created_at)}</p>
+                <ActionForm action={deleteTrackingUpdate.bind(null, orderId, update.id)}>
+                  <button
+                    type="submit"
+                    className="linkButton"
+                    data-confirm="حذف التحديث ده من عند العميل؟"
+                  >
+                    حذف
+                  </button>
+                </ActionForm>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </Card>
   );

@@ -14,6 +14,7 @@ PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
 | `order_items` | Products in an order | `orders` |
 | `payments` | Transfers reported by customers | `orders` |
 | `order_events` | History of each order | `orders` |
+| `order_tracking_updates` | Tracking messages the admin writes for the customer | `orders` |
 
 ## Order statuses
 
@@ -21,7 +22,7 @@ PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
 
 An order can also end as `rejected` or `cancelled`. A rejected first payment returns the order to `awaiting_payment`.
 
-A customer can pay half first. The order still becomes `paid` when that is confirmed, and the rest is a second row in `payments`. What is left to pay is always `total_egp` minus the verified payments.
+`orders.payment_plan` says how the customer pays: `full`, or `deposit` for half now and the rest in cash on delivery. That cash is a second row in `payments`, with the method `cash_on_delivery`. What is left to pay is always `total_egp` minus the verified payments.
 
 ## Conventions
 
@@ -40,11 +41,7 @@ With `psql`, from this folder:
 psql -v ON_ERROR_STOP=1 -d "$env:DATABASE_URL" -f migrations/000001_create_users.up.sql
 ```
 
-With Docker, `docker-compose.yml` applies the migrations listed there by itself, but only on the first start, while the database is empty. Apply a later one from `new-project/` like this:
-
-```powershell
-Get-Content db/migrations/<file>.up.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U luvera -d luvera
-```
+With Docker, the `app` container applies whatever is new each time it starts (`admin/scripts/migrate.mjs`), and records it in the `applied_migrations` table. To add a migration, put the next numbered pair of files here and start the containers again. Each `.up.sql` file must end with `COMMIT;`.
 
 The file names also match the format used by `golang-migrate`.
 

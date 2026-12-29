@@ -1,6 +1,6 @@
 import { DATE_RANGES, type DateRange, isDate, resolveRange } from '@/lib/dates';
 import { isUuid } from '@/lib/form';
-import { type OrderStatus, isKeyOf } from '@/lib/labels';
+import { type OrderStatus, PAYMENT_PLAN, type PaymentPlan, isKeyOf } from '@/lib/labels';
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -29,6 +29,7 @@ export interface OrderFilters {
   to: string | null;
   /** A shipment id, 'none' for orders outside any shipment, or null for all. */
   shipment: string | null;
+  plan: PaymentPlan | null;
   page: number;
 }
 
@@ -42,6 +43,7 @@ export function parseOrderFilters(params: SearchParams): OrderFilters {
   const from = first(params.from);
   const to = first(params.to);
   const shipment = first(params.shipment);
+  const plan = first(params.plan);
   const page = Number(first(params.page));
 
   return {
@@ -51,6 +53,7 @@ export function parseOrderFilters(params: SearchParams): OrderFilters {
     from: isDate(from) ? from : null,
     to: isDate(to) ? to : null,
     shipment: shipment === 'none' || isUuid(shipment) ? shipment : null,
+    plan: isKeyOf(PAYMENT_PLAN, plan) ? plan : null,
     page: Number.isInteger(page) && page > 0 && page < 100_000 ? page : 1,
   };
 }
@@ -69,6 +72,7 @@ export function ordersHref(
   if (next.range === 'custom' && next.from) params.set('from', next.from);
   if (next.range === 'custom' && next.to) params.set('to', next.to);
   if (next.shipment) params.set('shipment', next.shipment);
+  if (next.plan) params.set('plan', next.plan);
   if (next.page > 1) params.set('page', String(next.page));
 
   const text = params.toString();
@@ -86,7 +90,6 @@ export function buildOrderWhere(filters: OrderFilters): { where: string; values:
   const add = (value: unknown) => `$${values.push(value)}`;
 
   const { statuses } = ORDER_TABS[filters.tab];
-  // The second half of a payment arrives after the order has moved on.
   if (filters.tab === 'payment') conditions.push(HAS_PAYMENT_TO_REVIEW);
   else if (statuses) conditions.push(`o.status = ANY(${add([...statuses])}::order_status[])`);
 
@@ -100,6 +103,8 @@ export function buildOrderWhere(filters: OrderFilters): { where: string; values:
 
   if (filters.shipment === 'none') conditions.push('o.shipment_id IS NULL');
   else if (filters.shipment) conditions.push(`o.shipment_id = ${add(filters.shipment)}::uuid`);
+
+  if (filters.plan) conditions.push(`o.payment_plan = ${add(filters.plan)}::payment_plan`);
 
   if (filters.search) {
     const pattern = add(likePattern(filters.search));

@@ -23,7 +23,7 @@ import { requireAdmin } from '@/lib/auth';
 import { DATE_RANGES, formatDateTime } from '@/lib/dates';
 import { safeUrl } from '@/lib/form';
 import { formatEgp, formatNumber } from '@/lib/format';
-import { ORDER_STATUS } from '@/lib/labels';
+import { ORDER_STATUS, PAYMENT_PLAN } from '@/lib/labels';
 
 export const metadata: Metadata = { title: 'الطلبات' };
 
@@ -105,6 +105,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </Field>
+        <Field label="نوع الدفع">
+          <select name="plan" defaultValue={filters.plan ?? ''}>
+            <option value="">الكل</option>
+            {Object.entries(PAYMENT_PLAN).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
         <div className="actions">
           <button type="submit" className="button primary">
             عرض
@@ -146,6 +156,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <th>العميل</th>
                   <th>المنتجات</th>
                   <th>الإجمالي</th>
+                  <th>نوع الدفع</th>
                   <th>الشحنة</th>
                   <th>الحالة</th>
                 </tr>
@@ -190,8 +201,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </td>
                     <td className="number">
                       <span className="strong">{formatEgp(order.total_egp)}</span>
-                      {order.paid_egp > 0 && order.paid_egp < order.total_egp && (
-                        <div className="small">باقي {formatEgp(order.total_egp - order.paid_egp)}</div>
+                    </td>
+                    <td className="number">
+                      {order.payment_plan ? (
+                        <Badge {...PAYMENT_PLAN[order.payment_plan]} />
+                      ) : (
+                        <span className="muted">لسه ما دفعش</span>
+                      )}
+                      {order.payment_plan === 'deposit' && order.paid_egp > 0 && (
+                        <div className="small">
+                          {order.paid_egp < order.total_egp
+                            ? `الباقي ${formatEgp(order.total_egp - order.paid_egp)} عند الاستلام`
+                            : 'الباقي اتحصّل'}
+                        </div>
                       )}
                     </td>
                     <td>

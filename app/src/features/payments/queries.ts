@@ -2,11 +2,11 @@ import 'server-only';
 import type { OrderStatus } from '@/features/orders/status';
 import { query } from '@/lib/db';
 
-export type PaymentMethod = 'instapay' | 'vodafone_cash' | 'other_wallet';
+export type PaymentMethod = 'instapay' | 'vodafone_cash' | 'other_wallet' | 'cash_on_delivery';
 
 export interface PaymentAccount {
   id: string;
-  method: PaymentMethod;
+  method: Exclude<PaymentMethod, 'cash_on_delivery'>;
   account_name: string | null;
   account_identifier: string;
   payment_url: string | null;
@@ -28,20 +28,13 @@ export interface PayableOrder {
   order_number: string;
   status: OrderStatus;
   total_egp: number;
-  paid_egp: number;
-  /** A payment is waiting for the admin. */
-  in_review: boolean;
-  /** Only the first payment has a deadline, set when the order is approved. */
+  /** The time to pay, set when the order was approved, has passed. */
   is_late: boolean;
 }
 
 export const PAYABLE_ORDER_COLUMNS = `
   o.id, o.order_number, o.status, o.total_egp,
-  (SELECT coalesce(sum(p.amount_egp), 0) FROM payments p
-   WHERE p.order_id = o.id AND p.status = 'verified') AS paid_egp,
-  EXISTS (SELECT 1 FROM payments p
-          WHERE p.order_id = o.id AND p.status = 'submitted') AS in_review,
-  (o.status = 'awaiting_payment' AND o.payment_due_at < now()) AS is_late`;
+  coalesce(o.payment_due_at < now(), false) AS is_late`;
 
 export async function getPayableOrder(
   orderId: string,
@@ -52,10 +45,4 @@ export async function getPayableOrder(
     [orderId, userId],
   );
   return order ?? null;
-}
-
-/** Whether the order is approved and has something left to pay. */
-export function canPay(order: Pick<PayableOrder, 'status' | 'total_egp' | 'paid_egp' | 'in_review'>) {
-  const approved = !['pending_review', 'rejected', 'cancelled'].includes(order.status);
-  return approved && !order.in_review && order.total_egp > order.paid_egp;
 }

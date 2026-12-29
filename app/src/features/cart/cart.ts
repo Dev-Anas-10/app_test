@@ -30,9 +30,6 @@ export interface Cart {
   groupId: string | null;
   items: CartItem[];
   pricing: Pricing;
-  subtotal: number;
-  serviceFee: number;
-  total: number;
 }
 
 // What the scraper writes when SHEIN gives no colour or size.
@@ -80,21 +77,12 @@ export function toCart(link: string, result: ExtractedCartResult, pricing: Prici
   const found = result.sheinProducts ? result.items : result.items.filter(hasRealPrice);
   if (!found.length) return null;
 
-  const items = found.map(toCartItem);
-  const subtotal = items
-    .filter((item) => item.available)
-    .reduce((sum, item) => sum + item.quantity * (item.priceEgp ?? 0), 0);
-  const serviceFee = Math.round((subtotal * pricing.service_fee_percent) / 100);
-
   return {
     link,
     sourceUrl: result.extractedLink || link,
     shareCode: result.shareCode || null,
     groupId: result.groupId || null,
-    items,
+    items: found.map(toCartItem),
     pricing,
-    subtotal,
-    serviceFee,
-    total: subtotal + serviceFee + pricing.shipping_fee_egp,
   };
 }

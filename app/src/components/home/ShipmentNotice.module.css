@@ -1,0 +1,78 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 14px 20px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.icon {
+  flex-shrink: 0;
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+.content {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.row strong {
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.days {
+  flex-shrink: 0;
+  padding: 2px 12px;
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.progress {
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  background: #e3e6e8;
+  border: 0;
+  border-radius: var(--radius-pill);
+  appearance: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: #e3e6e8;
+}
+
+.progress::-webkit-progress-value {
+  background: var(--violet);
+  border-radius: var(--radius-pill);
+}
+
+.progress::-moz-progress-bar {
+  background: var(--violet);
+  border-radius: var(--radius-pill);
+}
+
+.percent {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}

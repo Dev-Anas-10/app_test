@@ -534,3 +534,15 @@ progress::-moz-progress-bar {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
+
+.linkButton {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  color: var(--danger);
+  border: 0;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

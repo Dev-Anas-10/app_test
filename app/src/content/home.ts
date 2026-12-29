@@ -35,6 +35,7 @@ export const cartForm = {
 
 export const cartResults = {
   title: 'منتجات سلتك',
+  hint: 'اختاري الكمية لكل منتج، وبعدها ابعتي الطلب للمشرف.',
   soldOut: 'نفد من شي إن',
   noPrice: 'السعر يتحدد عند المراجعة',
   openProduct: 'فتح المنتج في شي إن',

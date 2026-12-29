@@ -1,15 +1,6 @@
-export type PaymentPart = 'full' | 'half' | 'rest';
+export type PaymentPlan = 'full' | 'deposit';
 
-/**
- * What the customer can choose to pay. The first time it is everything or half
- * (rounded up to a whole pound). After that it is whatever is left.
- */
-export function paymentOptions(total: number, paid: number): { part: PaymentPart; amount: number }[] {
-  const left = Math.round((total - paid) * 100) / 100;
-  if (left <= 0) return [];
-  if (paid > 0) return [{ part: 'rest', amount: left }];
-  return [
-    { part: 'full', amount: left },
-    { part: 'half', amount: Math.min(left, Math.ceil(total / 2)) },
-  ];
+/** What to transfer now for each plan. Half is rounded up to a whole pound. */
+export function amountDue(plan: PaymentPlan, total: number): number {
+  return plan === 'full' ? total : Math.min(total, Math.ceil(total / 2));
 }

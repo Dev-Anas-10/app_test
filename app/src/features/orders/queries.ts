@@ -1,5 +1,6 @@
 import 'server-only';
 import { query } from '@/lib/db';
+import type { PaymentPlan } from '@/features/payments/amounts';
 import type { PaymentMethod } from '@/features/payments/queries';
 import type { OrderStatus, SHIPMENT_STATUS } from './status';
 
@@ -41,6 +42,7 @@ export interface OrderDetail {
   service_fee_egp: number;
   shipping_fee_egp: number;
   total_egp: number;
+  payment_plan: PaymentPlan | null;
   admin_comment: string | null;
   rejection_reason: string | null;
   cancellation_reason: string | null;
@@ -76,15 +78,18 @@ export interface OrderItem {
   admin_comment: string | null;
 }
 
-/** One order with its products, or null if it is not this customer's. */
-export async function getOrder(
-  orderId: string,
-  userId: string,
-): Promise<{ order: OrderDetail; items: OrderItem[]; payments: OrderPayment[] } | null> {
+export interface TrackingUpdate {
+  id: string;
+  message: string;
+  created_at: Date;
+}
+
+/** One order with everything the customer sees, or null if it is not theirs. */
+export async function getOrder(orderId: string, userId: string) {
   const [order] = await query<OrderDetail>(
     `SELECT o.id, o.order_number, o.status, o.created_at, o.items_subtotal_egp,
             o.service_fee_percent, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
-            o.admin_comment, o.rejection_reason, o.cancellation_reason,
+            o.payment_plan, o.admin_comment, o.rejection_reason, o.cancellation_reason,
             o.delivery_carrier, o.delivery_tracking_number, o.delivery_tracking_url,
             o.delivery_note, o.estimated_delivery_date::text AS estimated_delivery,
             s.status AS shipment_status
@@ -95,7 +100,7 @@ export async function getOrder(
   );
   if (!order) return null;
 
-  const [items, payments] = await Promise.all([
+  const [items, payments, tracking] = await Promise.all([
     query<OrderItem>(
       `SELECT id, status, name, image_url, product_url, color, size, quantity,
               unit_price_egp, line_total_egp, admin_comment
@@ -111,6 +116,13 @@ export async function getOrder(
        ORDER BY submitted_at`,
       [order.id],
     ),
+    query<TrackingUpdate>(
+      `SELECT id, message, created_at
+       FROM order_tracking_updates
+       WHERE order_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [order.id],
+    ),
   ]);
-  return { order, items, payments };
+  return { order, items, payments, tracking };
 }

@@ -22,26 +22,3 @@
 .page {
   padding-bottom: 72px;
 }
-
-.send {
-  display: grid;
-  gap: 20px;
-  align-content: start;
-  padding: 28px 24px;
-  background: var(--surface);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.checkout {
-  display: grid;
-  gap: 16px;
-  margin-top: 24px;
-}
-
-@media (min-width: 900px) {
-  .checkout {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-}

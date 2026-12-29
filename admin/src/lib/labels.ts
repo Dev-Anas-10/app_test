@@ -47,9 +47,24 @@ export const PAYMENT_METHOD = {
   instapay: 'إنستاباي',
   vodafone_cash: 'فودافون كاش',
   other_wallet: 'محفظة أخرى',
+  cash_on_delivery: 'كاش عند الاستلام',
 } as const;
 
 export type PaymentMethod = keyof typeof PAYMENT_METHOD;
+
+/** The methods that need an account to transfer to. */
+export const ACCOUNT_METHOD = {
+  instapay: PAYMENT_METHOD.instapay,
+  vodafone_cash: PAYMENT_METHOD.vodafone_cash,
+  other_wallet: PAYMENT_METHOD.other_wallet,
+} as const;
+
+export const PAYMENT_PLAN = {
+  full: { label: 'دفع كامل', tone: 'success' },
+  deposit: { label: 'ديبوزت 50%', tone: 'warning' },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+export type PaymentPlan = keyof typeof PAYMENT_PLAN;
 
 export const PAYMENT_STATUS = {
   submitted: { label: 'بانتظار المراجعة', tone: 'accent' },

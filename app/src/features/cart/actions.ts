@@ -5,6 +5,7 @@ import { type ActionState, UNEXPECTED_ERROR, text } from '@/lib/action';
 import { transaction } from '@/lib/db';
 import { getUser } from '@/lib/session';
 import { openCart } from './sealed-cart';
+import { MAX_QUANTITY, calculateTotals } from './totals';
 
 /** Turns the customer's cart into an order for the admin to review. */
 export async function sendOrder(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -17,6 +18,17 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
 
   const notes = text(form, 'notes', 1000);
   const { cart, orderId } = opened;
+  // The quantities are the one part of the cart the customer may change.
+  for (const [index, item] of cart.items.entries()) {
+    if (!item.available) continue;
+    const quantity = Number(form.get(`quantity:${index}`));
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+      return { error: `الكمية لازم تكون من 1 إلى ${MAX_QUANTITY}.` };
+    }
+    item.quantity = quantity;
+  }
+  const { subtotal, serviceFee } = calculateTotals(cart);
+
   try {
     await transaction(async (client) => {
       const { rowCount } = await client.query(
@@ -39,8 +51,8 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
           cart.pricing.sar_to_egp_rate,
           cart.pricing.profit_margin_percent,
           cart.pricing.service_fee_percent,
-          cart.subtotal,
-          cart.serviceFee,
+          subtotal,
+          serviceFee,
           cart.pricing.shipping_fee_egp,
         ],
       );

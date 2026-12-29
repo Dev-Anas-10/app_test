@@ -9,10 +9,9 @@ import { ContactFields } from '@/components/ContactFields';
 import { Field } from '@/components/Field';
 import { Header } from '@/components/home/Header';
 import { submitPayment } from '@/features/payments/actions';
-import { type PaymentPart, paymentOptions } from '@/features/payments/amounts';
+import { type PaymentPlan, amountDue } from '@/features/payments/amounts';
 import {
   type PaymentAccount,
-  canPay,
   getPayableOrder,
   listPaymentAccounts,
 } from '@/features/payments/queries';
@@ -28,11 +27,7 @@ const METHODS = {
   other_wallet: { name: 'محفظة أخرى', identifier: 'رقم المحفظة', logo: null },
 };
 
-const PARTS: Record<PaymentPart, { label: string; hint: string }> = {
-  full: { label: 'المبلغ كامل', hint: 'ومش هيفضل عليكِ حاجة.' },
-  half: { label: '50% من المبلغ', hint: 'والباقي تدفعيه بعدين من صفحة الطلب.' },
-  rest: { label: 'باقي المبلغ', hint: 'وكده يبقى الطلب مدفوع بالكامل.' },
-};
+const PLANS: PaymentPlan[] = ['full', 'deposit'];
 
 export default async function PayPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getUser();
@@ -41,7 +36,7 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const [order, accounts] = await Promise.all([getPayableOrder(id, user.id), listPaymentAccounts()]);
   if (!order) redirect('/orders');
-  if (!canPay(order)) redirect(`/orders/${order.id}`);
+  if (order.status !== 'awaiting_payment') redirect(`/orders/${order.id}`);
 
   const problem = order.is_late
     ? 'مهلة الدفع انتهت، والأسعار ممكن تكون اتغيّرت. تواصلي معانا من زرار الدعم فوق عشان نفتحها تاني.'
@@ -68,14 +63,29 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
 
             <fieldset className={styles.card}>
               <legend>هتدفعي كام؟</legend>
-              {paymentOptions(order.total_egp, order.paid_egp).map(({ part, amount }, index) => (
-                <label key={part} className={styles.choice}>
-                  <input type="radio" name="part" value={part} required defaultChecked={!index} />
+              {PLANS.map((plan) => (
+                <label key={plan} className={styles.choice}>
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={plan}
+                    required
+                    defaultChecked={plan === 'full'}
+                  />
                   <span>
-                    <strong>{PARTS[part].label}</strong>
-                    <span className="muted">{PARTS[part].hint}</span>
+                    <strong>
+                      {plan === 'full' ? 'ادفعي المبلغ كامل' : 'ادفعي 50% والباقي عند الاستلام'}
+                    </strong>
+                    {plan === 'deposit' && (
+                      <span className="muted">
+                        الباقي {formatEgp(order.total_egp - amountDue(plan, order.total_egp))}{' '}
+                        تدفعيه كاش للمندوب.
+                      </span>
+                    )}
                   </span>
-                  <strong className={styles.amount}>{formatEgp(amount)}</strong>
+                  <strong className={styles.amount}>
+                    {formatEgp(amountDue(plan, order.total_egp))}
+                  </strong>
                 </label>
               ))}
             </fieldset>
@@ -87,12 +97,10 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
               ))}
             </fieldset>
 
-            {order.status === 'awaiting_payment' && (
-              <fieldset className={styles.card}>
-                <legend>هنوصّل الطلب لمين وفين؟</legend>
-                <ContactFields user={user} required />
-              </fieldset>
-            )}
+            <fieldset className={styles.card}>
+              <legend>هنوصّل الطلب لمين وفين؟</legend>
+              <ContactFields user={user} required />
+            </fieldset>
 
             <fieldset className={styles.card}>
               <legend>بعد ما تحوّلي</legend>

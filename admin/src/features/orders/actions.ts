@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { PoolClient } from 'pg';
 import { type ActionState, UserError, runAction } from '@/lib/action';
 import { requireAdmin } from '@/lib/auth';
-import { transaction } from '@/lib/db';
+import { query, transaction } from '@/lib/db';
 import {
   isUuid,
   optionalDate,
@@ -12,6 +12,7 @@ import {
   optionalText,
   optionalUrl,
   requiredNumber,
+  requiredText,
 } from '@/lib/form';
 import { ITEM_STATUS, type OrderStatus, isKeyOf, isPaid } from '@/lib/labels';
 import { recordOrderEvent } from './events';
@@ -226,11 +227,13 @@ export async function reviewPayment(
           `UPDATE orders SET status = 'paid', payment_due_at = NULL WHERE id = $1`,
           [orderId],
         );
+        await addTracking(client, orderId, admin.id, 'تم تأكيد الدفع، وطلبك دخل التنفيذ.');
       } else if (isFirstPayment) {
         // The customer gets a full new payment window to try again.
         await client.query(
           `UPDATE orders
            SET status = 'awaiting_payment',
+               payment_plan = NULL,
                payment_due_at = now() + make_interval(mins => settings.payment_window_minutes)
            FROM store_settings settings
            WHERE orders.id = $1`,
@@ -247,6 +250,98 @@ export async function reviewPayment(
         note,
       });
       return verified ? 'تم تأكيد الدفع.' : 'تم رفض الدفع، والعميل يقدر يحاول تاني.';
+    }),
+  );
+
+  revalidatePath('/', 'layout');
+  return result;
+}
+
+async function addTracking(
+  client: PoolClient,
+  orderId: string,
+  adminId: string,
+  message: string,
+): Promise<void> {
+  await client.query(
+    'INSERT INTO order_tracking_updates (order_id, message, created_by) VALUES ($1, $2, $3)',
+    [orderId, message, adminId],
+  );
+}
+
+/** Adds a message to the tracking page the customer sees. */
+export async function addTrackingUpdate(
+  orderId: string,
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const admin = await requireAdmin();
+
+  const result = await runAction(() =>
+    transaction(async (client) => {
+      const message = requiredText(form, 'message', 'التحديث');
+      if (message.length > 300) throw new UserError('التحديث طويل. خليه أقل من 300 حرف.');
+      const order = await lockOrder(client, orderId);
+      if (!isPaid(order.status)) throw new UserError('لازم الدفع يتأكد الأول.');
+      await addTracking(client, orderId, admin.id, message);
+      return 'التحديث ظهر للعميل.';
+    }),
+  );
+
+  revalidatePath(`/orders/${orderId}`);
+  return result;
+}
+
+export async function deleteTrackingUpdate(
+  orderId: string,
+  updateId: string,
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const result = await runAction(async () => {
+    await query('DELETE FROM order_tracking_updates WHERE id = $1 AND order_id = $2', [
+      updateId,
+      orderId,
+    ]);
+    return 'تم حذف التحديث.';
+  });
+
+  revalidatePath(`/orders/${orderId}`);
+  return result;
+}
+
+/** Records the cash the courier collected for the rest of a deposit order. */
+export async function collectRest(orderId: string): Promise<ActionState> {
+  const admin = await requireAdmin();
+
+  const result = await runAction(() =>
+    transaction(async (client) => {
+      const order = await lockOrder(client, orderId);
+      if (!isPaid(order.status)) throw new UserError('لازم الدفعة الأولى تتأكد الأول.');
+
+      const { rows } = await client.query<{ paid: number }>(
+        `SELECT coalesce(sum(amount_egp), 0) AS paid
+         FROM payments
+         WHERE order_id = $1 AND status = 'verified'`,
+        [orderId],
+      );
+      const left = Math.round((order.total_egp - rows[0].paid) * 100) / 100;
+      if (left <= 0) throw new UserError('الطلب مدفوع بالكامل بالفعل.');
+
+      await client.query(
+        `INSERT INTO payments (order_id, method, status, amount_egp, reviewed_by, reviewed_at)
+         VALUES ($1, 'cash_on_delivery', 'verified', $2, $3, now())`,
+        [orderId, left, admin.id],
+      );
+      await recordOrderEvent(client, {
+        orderId,
+        adminId: admin.id,
+        type: 'payment_verified',
+        from: order.status,
+        to: order.status,
+        note: `تحصيل ${left} ج.م كاش عند الاستلام`,
+      });
+      return 'تم تسجيل تحصيل الباقي.';
     }),
   );
 

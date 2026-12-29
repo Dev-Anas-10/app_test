@@ -21,6 +21,7 @@ services:
         RUN cd admin && npm ci
 
         COPY logo logo
+        COPY db/migrations db/migrations
         COPY app/tsconfig.json app/next.config.ts app/
         COPY app/src app/src
         COPY admin/tsconfig.json admin/next.config.ts admin/
@@ -45,6 +46,9 @@ services:
       - bash
       - -c
       - |
+        # Brings the database up to date before anything uses it.
+        node /luvera/admin/scripts/migrate.mjs /luvera/db/migrations || exit 1
+
         trap 'kill $$(jobs -p) 2>/dev/null' TERM INT
         (cd /luvera/app && exec node_modules/.bin/next start -H 0.0.0.0 -p 3000) &
         (cd /luvera/admin && exec node_modules/.bin/next start -H 0.0.0.0 -p 8000) &
@@ -68,15 +72,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-luvera}
     volumes:
       - db-data:/var/lib/postgresql/data
-      # PostgreSQL runs these in order the first time only, while db-data is
-      # still empty. Apply later migrations by hand (see db/README.md).
-      - ./db/migrations/000001_create_users.up.sql:/docker-entrypoint-initdb.d/000001_create_users.sql:ro
-      - ./db/migrations/000002_create_store_settings.up.sql:/docker-entrypoint-initdb.d/000002_create_store_settings.sql:ro
-      - ./db/migrations/000003_create_shipments.up.sql:/docker-entrypoint-initdb.d/000003_create_shipments.sql:ro
-      - ./db/migrations/000004_create_orders.up.sql:/docker-entrypoint-initdb.d/000004_create_orders.sql:ro
-      - ./db/migrations/000005_create_payments.up.sql:/docker-entrypoint-initdb.d/000005_create_payments.sql:ro
-      - ./db/migrations/000006_create_order_events.up.sql:/docker-entrypoint-initdb.d/000006_create_order_events.sql:ro
-      - ./db/migrations/000007_allow_partial_payments.up.sql:/docker-entrypoint-initdb.d/000007_allow_partial_payments.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
