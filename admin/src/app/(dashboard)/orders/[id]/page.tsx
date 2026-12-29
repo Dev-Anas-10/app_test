@@ -5,12 +5,11 @@ import { ActionForm } from '@/components/ActionForm';
 import { Badge, Card, Details, Field, Ltr, PageHeader } from '@/components/ui';
 import { ReviewItems } from '@/features/orders/ReviewItems';
 import {
-  addTrackingUpdate,
   collectRest,
   deleteTrackingUpdate,
   reviewOrder,
   reviewPayment,
-  updateDelivery,
+  updateTracking,
 } from '@/features/orders/actions';
 import {
   type OrderDetail,
@@ -164,8 +163,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
           {isPaid(order.status) && (
             <>
-              <TrackingCard orderId={order.id} updates={tracking} />
-              <DeliveryCard order={order} />
+              <TrackingCard order={order} updates={tracking} />
               <ShipmentCard order={order} shipments={shipments} />
             </>
           )}
@@ -319,30 +317,75 @@ const TRACKING_SUGGESTIONS = [
   'الطلب خرج مع المندوب للتوصيل',
 ];
 
-function TrackingCard({ orderId, updates }: { orderId: string; updates: TrackingUpdate[] }) {
+/** The stage, the message and the delivery details are saved together. */
+function TrackingCard({ order, updates }: { order: OrderDetail; updates: TrackingUpdate[] }) {
   return (
-    <Card title="تتبع الطلب" hint="كل تحديث بيظهر للعميل في صفحة طلبه بالتاريخ والوقت.">
+    <Card title="تتبع الطلب والتوصيل" hint="كل اللي هنا بيظهر للعميل في صفحة طلبه.">
       <div className="stack">
-        {/* The key empties the field after each new update. */}
-        <ActionForm key={updates.length} action={addTrackingUpdate.bind(null, orderId)}>
-          <Field label="تحديث جديد">
-            <input
-              name="message"
-              list="tracking-suggestions"
-              autoComplete="off"
-              maxLength={300}
-              required
-              placeholder="مثال: الطلب وصل مخزننا في القاهرة"
-            />
-          </Field>
-          <datalist id="tracking-suggestions">
-            {TRACKING_SUGGESTIONS.map((suggestion) => (
-              <option key={suggestion} value={suggestion} />
-            ))}
-          </datalist>
-          <div className="actions" style={{ marginTop: 12 }}>
+        <ActionForm action={updateTracking.bind(null, order.id)}>
+          <input type="hidden" name="version" value={order.version} />
+          {/* The key loads fresh values after each save, and empties the message. */}
+          <div key={order.version} className="stack">
+            <Field label="المرحلة">
+              <select name="status" defaultValue={order.status}>
+                {PAID_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {ORDER_STATUS[status].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="رسالة للعميل (اختياري)">
+              <input
+                name="message"
+                list="tracking-suggestions"
+                autoComplete="off"
+                maxLength={300}
+                placeholder="مثال: الطلب وصل مخزننا في القاهرة"
+              />
+            </Field>
+            <datalist id="tracking-suggestions">
+              {TRACKING_SUGGESTIONS.map((suggestion) => (
+                <option key={suggestion} value={suggestion} />
+              ))}
+            </datalist>
+            <Field label="تاريخ التوصيل المتوقع">
+              <input
+                name="estimatedDate"
+                type="date"
+                defaultValue={order.estimated_delivery_date ?? ''}
+              />
+            </Field>
+            <Field label="شركة التوصيل">
+              <input
+                name="carrier"
+                defaultValue={order.delivery_carrier ?? ''}
+                placeholder="بوسطة، أرامكس، مندوب خاص"
+              />
+            </Field>
+            <Field label="رقم البوليصة">
+              <input
+                name="trackingNumber"
+                dir="ltr"
+                defaultValue={order.delivery_tracking_number ?? ''}
+              />
+            </Field>
+            <Field label="رابط التتبع">
+              <input
+                name="trackingUrl"
+                type="url"
+                dir="ltr"
+                defaultValue={order.delivery_tracking_url ?? ''}
+              />
+            </Field>
+            {/* Messages replaced this note. Older orders can still change or clear theirs. */}
+            {order.delivery_note && (
+              <Field label="ملاحظة قديمة ظاهرة للعميل">
+                <input name="note" defaultValue={order.delivery_note} />
+              </Field>
+            )}
             <button type="submit" className="button primary">
-              إضافة التحديث
+              حفظ التحديث
             </button>
           </div>
         </ActionForm>
@@ -352,7 +395,7 @@ function TrackingCard({ orderId, updates }: { orderId: string; updates: Tracking
               <li key={update.id}>
                 <p className="strong">{update.message}</p>
                 <p className="muted small">{formatDateTime(update.created_at)}</p>
-                <ActionForm action={deleteTrackingUpdate.bind(null, orderId, update.id)}>
+                <ActionForm action={deleteTrackingUpdate.bind(null, order.id, update.id)}>
                   <button
                     type="submit"
                     className="linkButton"
@@ -366,59 +409,6 @@ function TrackingCard({ orderId, updates }: { orderId: string; updates: Tracking
           </ol>
         )}
       </div>
-    </Card>
-  );
-}
-
-function DeliveryCard({ order }: { order: OrderDetail }) {
-  return (
-    <Card title="مرحلة الطلب والتوصيل">
-      <ActionForm action={updateDelivery.bind(null, order.id)} className="stack">
-        <Field label="المرحلة">
-          <select name="status" defaultValue={order.status}>
-            {PAID_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {ORDER_STATUS[status].label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="شركة التوصيل">
-          <input
-            name="carrier"
-            defaultValue={order.delivery_carrier ?? ''}
-            placeholder="بوسطة، أرامكس، مندوب خاص"
-          />
-        </Field>
-        <Field label="رقم البوليصة">
-          <input
-            name="trackingNumber"
-            dir="ltr"
-            defaultValue={order.delivery_tracking_number ?? ''}
-          />
-        </Field>
-        <Field label="رابط التتبع">
-          <input
-            name="trackingUrl"
-            type="url"
-            dir="ltr"
-            defaultValue={order.delivery_tracking_url ?? ''}
-          />
-        </Field>
-        <Field label="تاريخ التوصيل المتوقع">
-          <input
-            name="estimatedDate"
-            type="date"
-            defaultValue={order.estimated_delivery_date ?? ''}
-          />
-        </Field>
-        <Field label="ملاحظة تظهر للعميل">
-          <input name="note" defaultValue={order.delivery_note ?? ''} />
-        </Field>
-        <button type="submit" className="button primary">
-          تحديث التوصيل
-        </button>
-      </ActionForm>
     </Card>
   );
 }

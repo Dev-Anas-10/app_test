@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { PaymentCountdown } from '@/components/PaymentCountdown';
 import { Header } from '@/components/home/Header';
 import { StatusBadge } from '@/features/orders/StatusBadge';
 import { type OrderRow, listOrders } from '@/features/orders/queries';
@@ -74,6 +75,9 @@ function OrderCard({ order }: { order: OrderRow }) {
             <span className="muted">{formatDate(order.created_at)}</span>
           </span>
         </span>
+        {isPayable && order.seconds_left !== null && (
+          <PaymentCountdown secondsLeft={order.seconds_left} compact />
+        )}
         {isPayable && <span className="primaryButton">ادفعي دلوقتي</span>}
       </Link>
     </li>

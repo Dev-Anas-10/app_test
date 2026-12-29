@@ -4,10 +4,18 @@ import type { PaymentPlan } from '@/features/payments/amounts';
 import type { PaymentMethod } from '@/features/payments/queries';
 import type { OrderStatus, SHIPMENT_STATUS } from './status';
 
+/** The status the customer sees, and the time left to pay an approved order `o`. */
+const STATUS_COLUMNS = `
+  CASE WHEN o.status = 'awaiting_payment' AND o.payment_due_at < now()
+       THEN 'payment_expired' ELSE o.status::text END AS status,
+  CASE WHEN o.status = 'awaiting_payment'
+       THEN ceil(extract(epoch FROM o.payment_due_at - now()))::int END AS seconds_left`;
+
 export interface OrderRow {
   id: string;
   order_number: string;
   status: OrderStatus;
+  seconds_left: number | null;
   total_egp: number;
   created_at: Date;
   products: number;
@@ -16,7 +24,7 @@ export interface OrderRow {
 
 export async function listOrders(userId: string): Promise<OrderRow[]> {
   return query<OrderRow>(
-    `SELECT o.id, o.order_number, o.status, o.total_egp, o.created_at,
+    `SELECT o.id, o.order_number, ${STATUS_COLUMNS}, o.total_egp, o.created_at,
             content.products, content.images
      FROM orders o
      CROSS JOIN LATERAL (
@@ -36,6 +44,7 @@ export interface OrderDetail {
   id: string;
   order_number: string;
   status: OrderStatus;
+  seconds_left: number | null;
   created_at: Date;
   items_subtotal_egp: number;
   service_fee_percent: number;
@@ -74,6 +83,8 @@ export interface OrderItem {
   size: string | null;
   quantity: number;
   unit_price_egp: number | null;
+  /** The price when the order was sent, if the admin has changed it since. */
+  previous_unit_price_egp: number | null;
   line_total_egp: number | null;
   admin_comment: string | null;
 }
@@ -87,7 +98,7 @@ export interface TrackingUpdate {
 /** One order with everything the customer sees, or null if it is not theirs. */
 export async function getOrder(orderId: string, userId: string) {
   const [order] = await query<OrderDetail>(
-    `SELECT o.id, o.order_number, o.status, o.created_at, o.items_subtotal_egp,
+    `SELECT o.id, o.order_number, ${STATUS_COLUMNS}, o.created_at, o.items_subtotal_egp,
             o.service_fee_percent, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
             o.payment_plan, o.admin_comment, o.rejection_reason, o.cancellation_reason,
             o.delivery_carrier, o.delivery_tracking_number, o.delivery_tracking_url,
@@ -102,11 +113,20 @@ export async function getOrder(orderId: string, userId: string) {
 
   const [items, payments, tracking] = await Promise.all([
     query<OrderItem>(
-      `SELECT id, status, name, image_url, product_url, color, size, quantity,
-              unit_price_egp, line_total_egp, admin_comment
-       FROM order_items
-       WHERE order_id = $1
-       ORDER BY position`,
+      // The order keeps the rate and margin it was priced with, so the price
+      // before the review can be worked out again. A pound either way is rounding.
+      `SELECT i.id, i.status, i.name, i.image_url, i.product_url, i.color, i.size, i.quantity,
+              i.unit_price_egp, i.line_total_egp, i.admin_comment,
+              CASE WHEN i.unit_price_sar IS NOT NULL AND abs(sent.price - i.unit_price_egp) > 1
+                   THEN sent.price END AS previous_unit_price_egp
+       FROM order_items i
+       JOIN orders o ON o.id = i.order_id
+       CROSS JOIN LATERAL (
+         SELECT greatest(1, round(i.unit_price_sar * o.sar_to_egp_rate
+                                  * (1 + o.profit_margin_percent / 100))) AS price
+       ) sent
+       WHERE i.order_id = $1
+       ORDER BY i.position`,
       [order.id],
     ),
     query<OrderPayment>(

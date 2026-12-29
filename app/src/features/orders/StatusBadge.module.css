@@ -17,6 +17,7 @@
   color: #1c5b39;
 }
 
+.badge[data-group='expired'],
 .badge[data-group='closed'] {
   background: #fbe0da;
   color: #8a2614;

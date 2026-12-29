@@ -1,78 +1,150 @@
 .bar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  position: relative;
+  display: grid;
+  gap: 14px;
   max-width: 720px;
   margin-inline: auto;
-  padding: 14px 20px;
-  background: var(--surface);
+  padding: 18px 20px 20px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #1b0f5c, var(--violet) 70%, #7a5cff);
+  color: #ffffff;
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-violet);
 }
 
-.icon {
-  flex-shrink: 0;
-  fill: var(--surface);
-  stroke: var(--ink);
-  stroke-width: 1.7;
-  stroke-linejoin: round;
-}
-
-.content {
-  display: grid;
-  flex: 1;
-  gap: 8px;
-  min-width: 0;
+/* A light that crosses the bar every few seconds. */
+.bar::after {
+  content: '';
+  position: absolute;
+  inset-block: -40%;
+  left: -30%;
+  width: 90px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.2), transparent);
+  pointer-events: none;
+  transform: rotate(18deg);
+  animation: shine 5s ease-in-out infinite;
 }
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 14px;
+  gap: 8px 14px;
 }
 
-.row strong {
+.text {
+  flex: 1 1 220px;
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.5;
 }
 
 .days {
-  flex-shrink: 0;
-  padding: 2px 12px;
-  background: var(--ink);
-  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  background: #ffd166;
+  color: #2a1a00;
   border-radius: var(--radius-pill);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.progress {
-  flex: 1;
-  height: 10px;
+.days::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #c2261a;
+  border-radius: 50%;
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+/* The truck stands at the end of the filled part. */
+.road {
+  position: relative;
+  padding-top: 32px;
+}
+
+.track {
+  height: 12px;
   overflow: hidden;
-  background: #e3e6e8;
-  border: 0;
+  background: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.4) 0 12px,
+      transparent 12px 24px
+    )
+    0 50% / 24px 2px repeat-x rgb(255 255 255 / 0.18);
   border-radius: var(--radius-pill);
-  appearance: none;
+  animation: road 900ms linear infinite;
 }
 
-.progress::-webkit-progress-bar {
-  background: #e3e6e8;
-}
-
-.progress::-webkit-progress-value {
-  background: var(--violet);
+.fill {
+  width: var(--percent);
+  height: 100%;
+  background: linear-gradient(90deg, #ffd166, #ff9f5a);
   border-radius: var(--radius-pill);
+  animation: fill 1.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.progress::-moz-progress-bar {
-  background: var(--violet);
-  border-radius: var(--radius-pill);
+.truck {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: clamp(0px, calc(var(--percent) - 28px), calc(100% - 46px));
+  animation: drive 1.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.percent {
-  flex-shrink: 0;
-  font-size: 0.875rem;
+.truck svg {
+  display: block;
+  animation: bounce 700ms ease-in-out infinite;
+}
+
+.numbers {
+  font-size: 0.9375rem;
+}
+
+.numbers strong {
   font-weight: 600;
+}
+
+@keyframes shine {
+  0%,
+  55% {
+    left: -30%;
+  }
+
+  100% {
+    left: 120%;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes road {
+  to {
+    background-position-x: 24px;
+  }
+}
+
+@keyframes fill {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes drive {
+  from {
+    inset-inline-start: 0;
+  }
+}
+
+@keyframes bounce {
+  50% {
+    transform: translateY(-2px);
+  }
 }

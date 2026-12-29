@@ -7,14 +7,13 @@ import vodafoneCash from '@/assets/vodafone-cash.png';
 import { ActionForm } from '@/components/ActionForm';
 import { ContactFields } from '@/components/ContactFields';
 import { Field } from '@/components/Field';
+import { PaymentCountdown } from '@/components/PaymentCountdown';
 import { Header } from '@/components/home/Header';
+import { OrderItems } from '@/features/orders/OrderItems';
+import { getOrder } from '@/features/orders/queries';
 import { submitPayment } from '@/features/payments/actions';
 import { type PaymentPlan, amountDue } from '@/features/payments/amounts';
-import {
-  type PaymentAccount,
-  getPayableOrder,
-  listPaymentAccounts,
-} from '@/features/payments/queries';
+import { type PaymentAccount, listPaymentAccounts } from '@/features/payments/queries';
 import { formatEgp } from '@/lib/format';
 import { getUser } from '@/lib/session';
 import styles from './pay.module.css';
@@ -34,14 +33,11 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
   if (!user) redirect('/login');
 
   const { id } = await params;
-  const [order, accounts] = await Promise.all([getPayableOrder(id, user.id), listPaymentAccounts()]);
-  if (!order) redirect('/orders');
+  const [result, accounts] = await Promise.all([getOrder(id, user.id), listPaymentAccounts()]);
+  if (!result) redirect('/orders');
+  const { order, items } = result;
+  // Also covers an order whose time to pay has passed. Its page explains that.
   if (order.status !== 'awaiting_payment') redirect(`/orders/${order.id}`);
-
-  const problem = order.is_late
-    ? 'مهلة الدفع انتهت، والأسعار ممكن تكون اتغيّرت. تواصلي معانا من زرار الدعم فوق عشان نفتحها تاني.'
-    : !accounts.length &&
-      'بيانات الدفع مش متاحة دلوقتي. تواصلي معانا من زرار الدعم فوق واذكري رقم الطلب.';
 
   return (
     <>
@@ -52,11 +48,16 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
           <h1>
             الدفع لطلب <bdi>{order.order_number}</bdi>
           </h1>
-          <p className="muted">إجمالي الطلب {formatEgp(order.total_egp)}</p>
+          <p className="muted">راجعي منتجاتك وأسعارها الأول، وبعدين كمّلي الدفع تحت.</p>
         </div>
 
-        {problem ? (
-          <p className={styles.card}>{problem}</p>
+        {order.seconds_left !== null && <PaymentCountdown secondsLeft={order.seconds_left} />}
+        <OrderItems title="المنتجات اللي هتدفعي تمنها" order={order} items={items} />
+
+        {accounts.length === 0 ? (
+          <p className={styles.card}>
+            بيانات الدفع مش متاحة دلوقتي. تواصلي معانا من زرار الدعم فوق واذكري رقم الطلب.
+          </p>
         ) : (
           <ActionForm action={submitPayment.bind(null, order.id)} submitLabel="تم الدفع">
             <input type="hidden" name="total" value={order.total_egp} />

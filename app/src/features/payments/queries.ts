@@ -35,14 +35,3 @@ export interface PayableOrder {
 export const PAYABLE_ORDER_COLUMNS = `
   o.id, o.order_number, o.status, o.total_egp,
   coalesce(o.payment_due_at < now(), false) AS is_late`;
-
-export async function getPayableOrder(
-  orderId: string,
-  userId: string,
-): Promise<PayableOrder | null> {
-  const [order] = await query<PayableOrder>(
-    `SELECT ${PAYABLE_ORDER_COLUMNS} FROM orders o WHERE o.id::text = $1 AND o.user_id = $2`,
-    [orderId, userId],
-  );
-  return order ?? null;
-}

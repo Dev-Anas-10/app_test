@@ -12,7 +12,6 @@ import {
   optionalText,
   optionalUrl,
   requiredNumber,
-  requiredText,
 } from '@/lib/form';
 import { ITEM_STATUS, type OrderStatus, isKeyOf, isPaid } from '@/lib/labels';
 import { recordOrderEvent } from './events';
@@ -269,29 +268,6 @@ async function addTracking(
   );
 }
 
-/** Adds a message to the tracking page the customer sees. */
-export async function addTrackingUpdate(
-  orderId: string,
-  _state: ActionState,
-  form: FormData,
-): Promise<ActionState> {
-  const admin = await requireAdmin();
-
-  const result = await runAction(() =>
-    transaction(async (client) => {
-      const message = requiredText(form, 'message', 'التحديث');
-      if (message.length > 300) throw new UserError('التحديث طويل. خليه أقل من 300 حرف.');
-      const order = await lockOrder(client, orderId);
-      if (!isPaid(order.status)) throw new UserError('لازم الدفع يتأكد الأول.');
-      await addTracking(client, orderId, admin.id, message);
-      return 'التحديث ظهر للعميل.';
-    }),
-  );
-
-  revalidatePath(`/orders/${orderId}`);
-  return result;
-}
-
 export async function deleteTrackingUpdate(
   orderId: string,
   updateId: string,
@@ -349,8 +325,8 @@ export async function collectRest(orderId: string): Promise<ActionState> {
   return result;
 }
 
-/** Updates the stage and delivery details of a paid order. */
-export async function updateDelivery(
+/** Updates the stage and delivery details of a paid order, and adds a message if there is one. */
+export async function updateTracking(
   orderId: string,
   _state: ActionState,
   form: FormData,
@@ -362,8 +338,16 @@ export async function updateDelivery(
       const status = form.get('status') as OrderStatus;
       if (!isPaid(status)) throw new UserError('اختار مرحلة صحيحة.');
 
+      const message = optionalText(form, 'message');
+      if (message && message.length > 300) {
+        throw new UserError('التحديث طويل. خليه أقل من 300 حرف.');
+      }
+
       const order = await lockOrder(client, orderId);
       if (!isPaid(order.status)) throw new UserError('لازم الدفع يتأكد الأول.');
+      if (order.version !== form.get('version')) {
+        throw new UserError('الطلب اتغيّر بعد ما فتحته ولم يتم الحفظ. حدّث الصفحة وحاول تاني.');
+      }
 
       const note = optionalText(form, 'note');
       await client.query(
@@ -385,6 +369,7 @@ export async function updateDelivery(
           note,
         ],
       );
+      if (message) await addTracking(client, orderId, admin.id, message);
       if (status !== order.status) {
         await recordOrderEvent(client, {
           orderId,
@@ -395,7 +380,7 @@ export async function updateDelivery(
           note,
         });
       }
-      return 'تم تحديث بيانات التوصيل.';
+      return 'تم الحفظ، والعميل شايف التحديث.';
     }),
   );
 
