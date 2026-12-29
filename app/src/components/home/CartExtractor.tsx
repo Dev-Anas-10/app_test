@@ -28,7 +28,7 @@ export function CartExtractor() {
   }
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit} noValidate>
+    <form id="new-order" className={styles.form} onSubmit={handleSubmit} noValidate>
       <label className={styles.label} htmlFor="cart-link">
         {cartForm.label}
       </label>

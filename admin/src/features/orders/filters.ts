@@ -9,10 +9,16 @@ export const ORDER_TABS = {
   review: { label: 'مراجعة الطلبات', statuses: ['pending_review'] },
   payment: { label: 'مراجعة الدفع', statuses: ['payment_under_review'] },
   awaiting: { label: 'بانتظار الدفع', statuses: ['awaiting_payment'] },
+  expired: { label: 'انتهت مدة الدفع', statuses: ['payment_expired'] },
   paid: { label: 'مدفوع وقيد التنفيذ', statuses: ['paid', 'purchasing', 'shipped'] },
   delivered: { label: 'تم التوصيل', statuses: ['delivered'] },
   closed: { label: 'مرفوض وملغي', statuses: ['rejected', 'cancelled'] },
 } as const satisfies Record<string, { label: string; statuses: readonly OrderStatus[] | null }>;
+
+/** The status to show for an order `o`, which tells apart the ones whose time to pay has passed. */
+export const SHOWN_STATUS = `CASE
+  WHEN o.status = 'awaiting_payment' AND o.payment_due_at < now() THEN 'payment_expired'
+  ELSE o.status::text END`;
 
 /** True for orders `o` with a payment that an admin has not checked yet. */
 export const HAS_PAYMENT_TO_REVIEW = `EXISTS (
@@ -91,7 +97,7 @@ export function buildOrderWhere(filters: OrderFilters): { where: string; values:
 
   const { statuses } = ORDER_TABS[filters.tab];
   if (filters.tab === 'payment') conditions.push(HAS_PAYMENT_TO_REVIEW);
-  else if (statuses) conditions.push(`o.status = ANY(${add([...statuses])}::order_status[])`);
+  else if (statuses) conditions.push(`${SHOWN_STATUS} = ANY(${add([...statuses])}::text[])`);
 
   const { from, to } = resolveRange(filters.range, filters.from, filters.to);
   if (from) {

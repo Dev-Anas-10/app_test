@@ -19,3 +19,32 @@
   min-width: 0;
 }
 
+.icon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On phones the four buttons share one row equally, with the icon on top. */
+@media (max-width: 639px) {
+  .member {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  /* Direct children only, so the button inside the support dialog keeps its look. */
+  .member > :global(.pillButton),
+  .member > div > :global(.pillButton) {
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-height: 62px;
+    padding: 8px 4px;
+    border-radius: 20px;
+    font-size: 0.8125rem;
+  }
+}

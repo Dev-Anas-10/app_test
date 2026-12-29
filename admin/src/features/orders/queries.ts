@@ -10,7 +10,12 @@ import type {
   PaymentPlan,
   PaymentStatus,
 } from '@/lib/labels';
-import { HAS_PAYMENT_TO_REVIEW, type OrderFilters, buildOrderWhere } from './filters';
+import {
+  HAS_PAYMENT_TO_REVIEW,
+  type OrderFilters,
+  SHOWN_STATUS,
+  buildOrderWhere,
+} from './filters';
 
 export const PAGE_SIZE = 50;
 
@@ -49,7 +54,7 @@ export async function listOrders(
 
   const [orders, [count]] = await Promise.all([
     query<OrderRow>(
-      `SELECT o.id, o.order_number, o.status, o.customer_name, o.customer_phone,
+      `SELECT o.id, o.order_number, ${SHOWN_STATUS} AS status, o.customer_name, o.customer_phone,
               o.total_egp, o.payment_plan, o.created_at, o.shipment_id, s.name AS shipment_name,
               items.pieces, items.images, ${PAID_EGP} AS paid_egp
        ${ORDER_JOINS}
@@ -73,7 +78,7 @@ export async function listOrders(
 /** How many orders are in each status, read once per request. */
 export const countOrdersByStatus = cache(async (): Promise<Partial<Record<OrderStatus, number>>> => {
   const rows = await query<{ status: OrderStatus; count: number }>(
-    'SELECT status, count(*)::int AS count FROM orders GROUP BY status',
+    `SELECT ${SHOWN_STATUS} AS status, count(*)::int AS count FROM orders o GROUP BY 1`,
   );
   return Object.fromEntries(rows.map((row) => [row.status, row.count]));
 });
@@ -121,7 +126,7 @@ export async function listOrdersForExport(
 
   return query<OrderExportRow>(
     `SELECT o.order_number, o.created_at, o.customer_name, o.customer_phone, u.email,
-            o.shipping_governorate, o.shipping_address, o.customer_notes, o.status,
+            o.shipping_governorate, o.shipping_address, o.customer_notes, ${SHOWN_STATUS} AS status,
             s.name AS shipment_name, items.pieces, items.items,
             o.items_subtotal_egp, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
             o.payment_plan, ${PAID_EGP} AS paid_egp, payment.payment_methods, payment.transaction_references,
@@ -235,7 +240,7 @@ export interface TrackingUpdate {
 export async function getOrder(id: string) {
   const [[order], items, payments, tracking, events] = await Promise.all([
     query<OrderDetail>(
-      `SELECT o.id, o.order_number, o.status, o.updated_at::text AS version, u.email,
+      `SELECT o.id, o.order_number, ${SHOWN_STATUS} AS status, o.updated_at::text AS version, u.email,
               o.customer_name, o.customer_phone, o.shipping_governorate, o.shipping_address,
               o.customer_notes, o.source_url, o.sar_to_egp_rate, o.profit_margin_percent,
               o.service_fee_percent, o.shipping_fee_egp, o.total_egp, o.payment_plan, o.payment_due_at,

@@ -1,4 +1,5 @@
 import 'server-only';
+import { SHOWN_STATUS } from '@/features/orders/filters';
 import { query } from '@/lib/db';
 import { type DateRange, resolveRange } from '@/lib/dates';
 import type { OrderStatus, PaymentMethod } from '@/lib/labels';
@@ -51,7 +52,10 @@ export async function getAnalytics(range: DateRange) {
       values,
     ),
     query<{ status: OrderStatus; count: number }>(
-      `SELECT o.status, count(*)::int AS count FROM orders o WHERE ${IN_RANGE} GROUP BY o.status`,
+      `SELECT ${SHOWN_STATUS} AS status, count(*)::int AS count
+       FROM orders o
+       WHERE ${IN_RANGE}
+       GROUP BY 1`,
       values,
     ),
     query<{ method: PaymentMethod; count: number; total: number }>(

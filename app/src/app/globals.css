@@ -187,6 +187,16 @@ input {
   border-color: var(--ink);
 }
 
+.pillButton.accent {
+  background: var(--violet);
+  color: #ffffff;
+  border-color: var(--violet);
+}
+
+.pillButton.accent:hover {
+  background: #4526cf;
+}
+
 .spinner {
   width: 18px;
   height: 18px;

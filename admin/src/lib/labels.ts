@@ -5,6 +5,8 @@ export type Tone = 'neutral' | 'warning' | 'info' | 'accent' | 'success' | 'dang
 export const ORDER_STATUS = {
   pending_review: { label: 'بانتظار المراجعة', tone: 'warning' },
   awaiting_payment: { label: 'بانتظار الدفع', tone: 'info' },
+  // Not in the database: awaiting_payment after its time to pay has passed.
+  payment_expired: { label: 'انتهت مدة الدفع', tone: 'danger' },
   payment_under_review: { label: 'مراجعة الدفع', tone: 'accent' },
   paid: { label: 'مدفوع', tone: 'success' },
   purchasing: { label: 'جاري الشراء من شي إن', tone: 'success' },

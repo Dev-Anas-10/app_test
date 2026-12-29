@@ -17,26 +17,38 @@ export async function Header({ showLogo = true }: { showLogo?: boolean }) {
           <MainLogo />
         </Link>
       )}
-      <div className={styles.actions}>
-        {user ? (
-          <>
-            <AccountMenu name={user.full_name} />
-            <Link href="/orders" className="pillButton dark">
-              طلباتي
-            </Link>
-          </>
-        ) : (
-          <>
-            <Link href="/login" className="pillButton">
-              تسجيل الدخول
-            </Link>
-            <Link href="/signup" className="pillButton dark">
-              حساب جديد
-            </Link>
-          </>
-        )}
-        <SupportButton support={support} />
-      </div>
+      {user ? (
+        <nav className={`${styles.actions} ${styles.member}`} aria-label="القائمة الرئيسية">
+          <AccountMenu name={user.full_name} />
+          <Link href="/orders" className="pillButton">
+            <Icon path="M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0" />
+            طلباتي
+          </Link>
+          <SupportButton support={support} />
+          <Link href="/#new-order" className="pillButton accent">
+            <Icon path="M12 5v14M5 12h14" />
+            طلب جديد
+          </Link>
+        </nav>
+      ) : (
+        <div className={styles.actions}>
+          <Link href="/login" className="pillButton">
+            تسجيل الدخول
+          </Link>
+          <Link href="/signup" className="pillButton dark">
+            حساب جديد
+          </Link>
+          <SupportButton support={support} />
+        </div>
+      )}
     </header>
+  );
+}
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className={styles.icon}>
+      <path d={path} />
+    </svg>
   );
 }

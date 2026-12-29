@@ -39,7 +39,13 @@ export function AccountMenu({ name }: { name: string }) {
           <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" />
         </svg>
         <span className={styles.name}>{name}</span>
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" className={styles.icon}>
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          aria-hidden="true"
+          className={`${styles.icon} ${styles.arrow}`}
+        >
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>

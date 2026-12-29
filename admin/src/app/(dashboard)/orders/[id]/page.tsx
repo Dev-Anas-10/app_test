@@ -48,7 +48,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { order, items, payments, tracking, events } = detail;
 
   const isOpen = ['pending_review', 'rejected', 'cancelled'].includes(order.status);
-  const canReject = ['pending_review', 'awaiting_payment'].includes(order.status);
+  const canReject = ['pending_review', 'awaiting_payment', 'payment_expired'].includes(order.status);
   const readOnly = order.status === 'delivered';
   const sourceUrl = safeUrl(order.source_url);
 
@@ -176,8 +176,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 }
 
 function StatusNotice({ order }: { order: OrderDetail }) {
-  if (order.status === 'awaiting_payment' && order.payment_due_at) {
-    const expired = order.payment_due_at.getTime() < Date.now();
+  const expired = order.status === 'payment_expired';
+  if ((expired || order.status === 'awaiting_payment') && order.payment_due_at) {
     return (
       <p className="notice" data-tone={expired ? 'danger' : undefined}>
         {expired
