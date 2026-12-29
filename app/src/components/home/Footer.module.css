@@ -1,0 +1,12 @@
+.footer {
+  margin-top: var(--section-gap);
+  padding-block: 48px;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.description {
+  margin-top: 12px;
+  color: #cccccc;
+  font-size: 0.9375rem;
+}

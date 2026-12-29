@@ -1,0 +1,55 @@
+/*
+ * Both logo files are 500px wide with empty margins around the artwork. Each
+ * variant below describes where the artwork is, and the window shows only that.
+ */
+.crop {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: calc(var(--art-width) * var(--scale));
+  height: calc(var(--art-height) * var(--scale));
+  overflow: hidden;
+}
+
+.image {
+  position: absolute;
+  top: calc(var(--art-top) * var(--scale) * -1);
+  left: calc(var(--art-left) * var(--scale) * -1);
+  width: calc(500px * var(--scale));
+  max-width: none;
+  height: auto;
+}
+
+.main {
+  --art-left: 51px;
+  --art-top: 206px;
+  --art-width: 398px;
+  --art-height: 88px;
+  --scale: 0.56;
+}
+
+/* The blend modes hide the solid background of each file. */
+.main .image {
+  filter: brightness(1.07);
+  mix-blend-mode: multiply;
+}
+
+.footer {
+  --art-left: 109px;
+  --art-top: 92px;
+  --art-width: 283px;
+  --art-height: 66px;
+  --scale: 0.58;
+}
+
+.footer .image {
+  /* The file's background is #212121, so darken it to match the black footer. */
+  filter: brightness(0.98) contrast(1.35);
+  mix-blend-mode: lighten;
+}
+
+@media (min-width: 768px) {
+  .main {
+    --scale: 0.74;
+  }
+}

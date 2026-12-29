@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/.env*
+
+# Removed from the project. Listed here so that a copy left over from an older
+# version cannot get into the build.
+app/src/app/api
+app/src/components/home/CartLinkForm.*
+app/src/features/shein-scraper/pricing-defaults.ts

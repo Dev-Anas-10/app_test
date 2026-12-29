@@ -1,0 +1,24 @@
+/*
+ * The logo file is 500x250 with wide empty margins. This window shows only the
+ * artwork: a 283x66 area starting 109px from the left and 92px from the top.
+ */
+.crop {
+  --scale: 0.5;
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: calc(283px * var(--scale));
+  height: calc(66px * var(--scale));
+  overflow: hidden;
+}
+
+.image {
+  position: absolute;
+  top: calc(-92px * var(--scale));
+  left: calc(-109px * var(--scale));
+  width: calc(500px * var(--scale));
+  max-width: none;
+  height: auto;
+  /* Hides the solid background of the file against the dark surface. */
+  mix-blend-mode: lighten;
+}

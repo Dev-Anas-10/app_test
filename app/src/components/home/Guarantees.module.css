@@ -1,0 +1,68 @@
+.section {
+  display: grid;
+  gap: 12px;
+  margin-top: var(--section-gap);
+}
+
+/* A photo with the section title on it, like the reference's hero images. */
+.photo {
+  position: relative;
+  min-height: 300px;
+  overflow: hidden;
+  background: #332f2d;
+  border-radius: var(--radius-card);
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.overlay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 100%;
+  min-height: 300px;
+  padding: 28px 24px;
+  background: rgb(0 0 0 / 0.42);
+  color: #ffffff;
+}
+
+.overlay h2 {
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+}
+
+.overlay p {
+  max-width: 40ch;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+}
+
+.list li {
+  padding: 22px 24px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.list p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .section {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+}

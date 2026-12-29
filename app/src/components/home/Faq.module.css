@@ -1,0 +1,61 @@
+.section {
+  margin-top: var(--section-gap);
+}
+
+.list {
+  margin-top: 24px;
+  padding: 4px 24px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.item + .item {
+  border-top: 1px solid var(--line);
+}
+
+.item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 20px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.item summary::-webkit-details-marker {
+  display: none;
+}
+
+.item p {
+  max-width: 68ch;
+  padding-bottom: 24px;
+  color: var(--muted);
+}
+
+/* A plus sign that becomes a minus sign when the answer is open. */
+.icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.icon::before,
+.icon::after {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  background: currentColor;
+}
+
+.icon::after {
+  transform: rotate(90deg);
+  transition: transform 150ms ease;
+}
+
+.item[open] .icon::after {
+  transform: rotate(0deg);
+}

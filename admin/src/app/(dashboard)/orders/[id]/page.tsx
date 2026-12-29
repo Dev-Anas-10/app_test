@@ -1,0 +1,378 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ActionForm } from '@/components/ActionForm';
+import { Badge, Card, Details, Field, Ltr, PageHeader } from '@/components/ui';
+import { ReviewItems } from '@/features/orders/ReviewItems';
+import { reviewOrder, reviewPayment, updateDelivery } from '@/features/orders/actions';
+import {
+  type OrderDetail,
+  type OrderEvent,
+  type Payment,
+  getOrder,
+} from '@/features/orders/queries';
+import { assignOrders } from '@/features/shipments/actions';
+import { type ShipmentOption, listShipmentOptions } from '@/features/shipments/queries';
+import { requireAdmin } from '@/lib/auth';
+import { formatDateTime } from '@/lib/dates';
+import { isUuid, safeUrl } from '@/lib/form';
+import { formatEgp } from '@/lib/format';
+import {
+  ACTOR,
+  ORDER_EVENT,
+  ORDER_STATUS,
+  PAID_STATUSES,
+  PAYMENT_METHOD,
+  PAYMENT_STATUS,
+  isPaid,
+} from '@/lib/labels';
+
+export const metadata: Metadata = { title: 'مراجعة الطلب' };
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+  const { id } = await params;
+  const [detail, shipments] = await Promise.all([
+    isUuid(id) ? getOrder(id) : null,
+    listShipmentOptions(),
+  ]);
+  if (!detail) notFound();
+  const { order, items, payments, events } = detail;
+
+  const isOpen = ['pending_review', 'rejected', 'cancelled'].includes(order.status);
+  const canReject = ['pending_review', 'awaiting_payment'].includes(order.status);
+  const readOnly = order.status === 'delivered';
+  const sourceUrl = safeUrl(order.source_url);
+
+  return (
+    <>
+      <PageHeader
+        title={`طلب ${order.order_number}`}
+        description={
+          <>
+            {formatDateTime(order.created_at)} <Badge {...ORDER_STATUS[order.status]} />
+          </>
+        }
+      >
+        {sourceUrl && (
+          <a className="button" href={sourceUrl} target="_blank" rel="noopener noreferrer">
+            فتح السلة في شي إن
+          </a>
+        )}
+        <Link className="button" href="/orders">
+          كل الطلبات
+        </Link>
+      </PageHeader>
+
+      <StatusNotice order={order} />
+
+      <div className="columns">
+        <div className="stack">
+          <Card
+            title={`مراجعة المنتجات (${items.length})`}
+            hint={`سعر الريال لهذا الطلب ${order.sar_to_egp_rate} ج.م، وهامش الربح ${order.profit_margin_percent}%.`}
+          >
+            <ActionForm action={reviewOrder.bind(null, order.id)}>
+              <input type="hidden" name="version" value={order.version} />
+              {/* The key loads fresh values whenever the saved order changes. */}
+              <ReviewItems
+                key={order.version}
+                items={items}
+                serviceFeePercent={order.service_fee_percent}
+                shippingFee={order.shipping_fee_egp}
+                savedTotal={order.total_egp}
+                isApproved={!isOpen}
+                readOnly={readOnly}
+              />
+              {!readOnly && (
+                <div className="stack" style={{ marginTop: 16 }}>
+                  <Field label="ملاحظة عامة تظهر للعميل">
+                    <textarea name="adminComment" defaultValue={order.admin_comment ?? ''} />
+                  </Field>
+                  {canReject && (
+                    <Field label="سبب الرفض (لو هترفض الطلب)">
+                      <input name="rejectionReason" defaultValue={order.rejection_reason ?? ''} />
+                    </Field>
+                  )}
+                  <div className="actions">
+                    <button type="submit" name="intent" value="save" className="button">
+                      حفظ التعديلات
+                    </button>
+                    {isOpen && (
+                      <button
+                        type="submit"
+                        name="intent"
+                        value="approve"
+                        className="button primary"
+                        data-confirm="اعتماد الطلب وفتح الدفع للعميل؟"
+                      >
+                        اعتماد وفتح الدفع
+                      </button>
+                    )}
+                    {canReject && (
+                      <button
+                        type="submit"
+                        name="intent"
+                        value="reject"
+                        className="button danger"
+                        data-confirm="رفض الطلب بالكامل؟"
+                      >
+                        رفض الطلب
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </ActionForm>
+          </Card>
+        </div>
+
+        <div className="stack">
+          {payments.length > 0 && <PaymentsCard order={order} payments={payments} />}
+
+          <Card title="العميل والتوصيل">
+            <Details
+              rows={[
+                ['الاسم', order.customer_name],
+                [
+                  'الهاتف',
+                  <a key="phone" href={`tel:${order.customer_phone}`}>
+                    <Ltr>{order.customer_phone}</Ltr>
+                  </a>,
+                ],
+                ['البريد', <Ltr key="email">{order.email}</Ltr>],
+                ['المحافظة', order.shipping_governorate],
+                ['العنوان', order.shipping_address],
+                ['ملاحظات', order.customer_notes],
+              ]}
+            />
+          </Card>
+
+          {isPaid(order.status) && (
+            <>
+              <DeliveryCard order={order} />
+              <ShipmentCard order={order} shipments={shipments} />
+            </>
+          )}
+
+          <HistoryCard events={events} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function StatusNotice({ order }: { order: OrderDetail }) {
+  if (order.status === 'awaiting_payment' && order.payment_due_at) {
+    const expired = order.payment_due_at.getTime() < Date.now();
+    return (
+      <p className="notice" data-tone={expired ? 'danger' : undefined}>
+        {expired
+          ? `مهلة الدفع انتهت ${formatDateTime(order.payment_due_at)}. لفتح مهلة جديدة، ارفض الطلب ثم اعتمده تاني بعد مراجعة الأسعار.`
+          : `العميل يقدر يدفع ${formatEgp(order.total_egp)} حتى ${formatDateTime(order.payment_due_at)}.`}
+      </p>
+    );
+  }
+  if (order.status === 'cancelled' && order.cancelled_at && order.cancelled_by) {
+    return (
+      <p className="notice" data-tone="danger">
+        ألغاه {ACTOR[order.cancelled_by]} في {formatDateTime(order.cancelled_at)}.{' '}
+        {order.cancellation_reason}
+      </p>
+    );
+  }
+  if (order.status === 'rejected' && order.reviewed_at) {
+    return (
+      <p className="notice" data-tone="danger">
+        رفضه {order.reviewer_name ?? 'الإدارة'} في {formatDateTime(order.reviewed_at)}.{' '}
+        {order.rejection_reason}
+      </p>
+    );
+  }
+  return null;
+}
+
+function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payment[] }) {
+  return (
+    <Card title="الدفع">
+      <div className="stack">
+        {payments.map((payment) => {
+          const receiptUrl = safeUrl(payment.receipt_url);
+          return (
+            <div key={payment.id} className="stack" style={{ gap: 12 }}>
+              <Details
+                rows={[
+                  ['الحالة', <Badge key="status" {...PAYMENT_STATUS[payment.status]} />],
+                  ['المبلغ', formatEgp(payment.amount_egp)],
+                  ['الطريقة', PAYMENT_METHOD[payment.method]],
+                  ['محوّل من', <Ltr key="sender">{payment.sender_identifier}</Ltr>],
+                  [
+                    'رقم العملية',
+                    payment.transaction_reference && (
+                      <Ltr key="reference">{payment.transaction_reference}</Ltr>
+                    ),
+                  ],
+                  ['وقت الإرسال', formatDateTime(payment.submitted_at)],
+                  [
+                    'الإيصال',
+                    receiptUrl && (
+                      <a key="receipt" href={receiptUrl} target="_blank" rel="noopener noreferrer">
+                        فتح الإيصال
+                      </a>
+                    ),
+                  ],
+                  ['ملاحظة', payment.admin_note],
+                ]}
+              />
+              {payment.status !== 'rejected' && payment.amount_egp !== order.total_egp && (
+                <p className="notice" data-tone="danger">
+                  مبلغ الدفع مختلف عن إجمالي الطلب الحالي ({formatEgp(order.total_egp)}).
+                </p>
+              )}
+              {payment.status === 'submitted' && (
+                <ActionForm action={reviewPayment.bind(null, order.id, payment.id)}>
+                  <Field label="ملاحظة (اختياري)">
+                    <input name="note" />
+                  </Field>
+                  <div className="actions" style={{ marginTop: 12 }}>
+                    <button
+                      type="submit"
+                      name="intent"
+                      value="verify"
+                      className="button primary"
+                      data-confirm={`تأكيد استلام ${formatEgp(payment.amount_egp)}؟`}
+                    >
+                      تأكيد استلام المبلغ
+                    </button>
+                    <button
+                      type="submit"
+                      name="intent"
+                      value="reject"
+                      className="button danger"
+                      data-confirm="رفض الدفع وإعطاء العميل مهلة جديدة؟"
+                    >
+                      رفض الدفع
+                    </button>
+                  </div>
+                </ActionForm>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function DeliveryCard({ order }: { order: OrderDetail }) {
+  return (
+    <Card title="مرحلة الطلب والتوصيل">
+      <ActionForm action={updateDelivery.bind(null, order.id)} className="stack">
+        <Field label="المرحلة">
+          <select name="status" defaultValue={order.status}>
+            {PAID_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {ORDER_STATUS[status].label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="شركة التوصيل">
+          <input
+            name="carrier"
+            defaultValue={order.delivery_carrier ?? ''}
+            placeholder="بوسطة، أرامكس، مندوب خاص"
+          />
+        </Field>
+        <Field label="رقم البوليصة">
+          <input
+            name="trackingNumber"
+            dir="ltr"
+            defaultValue={order.delivery_tracking_number ?? ''}
+          />
+        </Field>
+        <Field label="رابط التتبع">
+          <input
+            name="trackingUrl"
+            type="url"
+            dir="ltr"
+            defaultValue={order.delivery_tracking_url ?? ''}
+          />
+        </Field>
+        <Field label="تاريخ التوصيل المتوقع">
+          <input
+            name="estimatedDate"
+            type="date"
+            defaultValue={order.estimated_delivery_date ?? ''}
+          />
+        </Field>
+        <Field label="ملاحظة تظهر للعميل">
+          <input name="note" defaultValue={order.delivery_note ?? ''} />
+        </Field>
+        <button type="submit" className="button primary">
+          تحديث التوصيل
+        </button>
+      </ActionForm>
+    </Card>
+  );
+}
+
+function ShipmentCard({ order, shipments }: { order: OrderDetail; shipments: ShipmentOption[] }) {
+  const options = shipments.filter(
+    (shipment) => shipment.is_open || shipment.id === order.shipment_id,
+  );
+  return (
+    <Card title="الشحنة الدولية">
+      <ActionForm action={assignOrders} className="stack">
+        <input type="hidden" name="ids" value={order.id} />
+        <Field label="الشحنة">
+          <select name="targetShipment" defaultValue={order.shipment_id ?? 'none'}>
+            <option value="none">بدون شحنة</option>
+            {options.map((shipment) => (
+              <option key={shipment.id} value={shipment.id}>
+                {shipment.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="actions">
+          <button type="submit" className="button">
+            حفظ الشحنة
+          </button>
+          {order.shipment_id && <Link href={`/shipments/${order.shipment_id}`}>فتح الشحنة</Link>}
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}
+
+function HistoryCard({ events }: { events: OrderEvent[] }) {
+  return (
+    <Card title="سجل الطلب">
+      {events.length === 0 ? (
+        <p className="muted">مفيش أحداث مسجلة.</p>
+      ) : (
+        <ol className="timeline">
+          {events.map((event) => (
+            <li key={event.id}>
+              <p className="strong">
+                {ORDER_EVENT[event.event_type]}
+                {event.to_status && `: ${ORDER_STATUS[event.to_status].label}`}
+                {event.details.shipment && `: ${event.details.shipment}`}
+              </p>
+              {event.details.old_total !== undefined && event.details.new_total !== undefined && (
+                <p>
+                  من {formatEgp(event.details.old_total)} إلى {formatEgp(event.details.new_total)}
+                </p>
+              )}
+              {event.note && <p>{event.note}</p>}
+              <p className="muted small">
+                {event.actor_name ?? ACTOR[event.actor_type]}، {formatDateTime(event.created_at)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}

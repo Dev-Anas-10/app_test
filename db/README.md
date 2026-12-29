@@ -1,0 +1,49 @@
+# Luvera database
+
+PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
+
+## Tables
+
+| Table | Purpose | Belongs to |
+|---|---|---|
+| `users` | Customers and admins, with one saved address | |
+| `store_settings` | Pricing, payment window and support contacts (one row) | |
+| `payment_accounts` | InstaPay and wallet accounts customers pay to | |
+| `shipments` | Batches that group paid orders | |
+| `orders` | Customer orders, with their own rates and totals | `users`, `shipments` |
+| `order_items` | Products in an order | `orders` |
+| `payments` | Transfers reported by customers | `orders` |
+| `order_events` | History of each order | `orders` |
+
+## Order statuses
+
+`pending_review` → `awaiting_payment` → `payment_under_review` → `paid` → `purchasing` → `shipped` → `delivered`
+
+An order can also end as `rejected` or `cancelled`. A rejected payment returns the order to `awaiting_payment`.
+
+## Conventions
+
+- Names are `snake_case`, and tables are plural.
+- Money columns end in their currency: `_egp` or `_sar`.
+- Times are `timestamptz` and end in `_at`. Dates end in `_date`.
+- Constraints and indexes start with their table name.
+
+## Migrations
+
+Each step has an `.up.sql` file that applies it and a `.down.sql` file that undoes it. Run `up` files in ascending order and `down` files in descending order, each once. A `down` file permanently deletes the data in its tables.
+
+With `psql`, from this folder:
+
+```powershell
+psql -v ON_ERROR_STOP=1 -d "$env:DATABASE_URL" -f migrations/000001_create_users.up.sql
+```
+
+With Docker, `docker-compose.yml` applies the migrations listed there by itself, but only on the first start, while the database is empty. Apply a later one from `new-project/` like this:
+
+```powershell
+Get-Content db/migrations/<file>.up.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U luvera -d luvera
+```
+
+The file names also match the format used by `golang-migrate`.
+
+Never edit a migration that has already been applied. Add a new one with the next number.

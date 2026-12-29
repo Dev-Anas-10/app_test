@@ -1,0 +1,26 @@
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 18px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid #8b8886;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.field textarea {
+  min-height: 92px;
+  resize: vertical;
+}

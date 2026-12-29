@@ -1,0 +1,46 @@
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: rgb(0 0 0 / 0.12) 0 4px 24px 0;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.content {
+  display: grid;
+  gap: 18px;
+  padding: 28px 24px;
+}
+
+.details {
+  display: grid;
+  gap: 14px;
+}
+
+.details:empty {
+  display: none;
+}
+
+.details dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.details dd {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

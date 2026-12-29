@@ -1,0 +1,13 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.error:empty {
+  display: none;
+}
