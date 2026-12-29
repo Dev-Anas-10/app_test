@@ -19,17 +19,3 @@
   min-width: 0;
 }
 
-.account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.name {
-  max-width: 40vw;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

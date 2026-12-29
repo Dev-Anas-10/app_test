@@ -75,6 +75,23 @@ export const howItWorks = {
   },
 };
 
+export const paymentMethods = {
+  title: 'طرق الدفع المتاحة',
+  subtitle: 'ادفعي بالجنيه المصري بعد ما المشرف يوافق على طلبك.',
+  items: [
+    {
+      logo: 'instapay',
+      name: 'إنستاباي',
+      description: 'تحويل لحظي من حسابك البنكي.',
+    },
+    {
+      logo: 'vodafoneCash',
+      name: 'فودافون كاش',
+      description: 'تحويل من محفظتك على الموبايل.',
+    },
+  ],
+} as const;
+
 export const guarantees = {
   photo: 'photo-1539109136881-3be0616acf4b',
   title: 'تسوقي وأنتِ مطمئنة',

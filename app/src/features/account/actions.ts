@@ -1,10 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { type ActionState, UNEXPECTED_ERROR, text } from '@/lib/action';
 import { query } from '@/lib/db';
+import { GOVERNORATES } from '@/features/cart/governorates';
 import { UNMATCHABLE_HASH, hashPassword, verifyPassword } from '@/lib/password';
-import { endSession, startSession } from '@/lib/session';
+import { readPhone } from '@/lib/phone';
+import { endSession, getUser, startSession } from '@/lib/session';
 import { verifyGoogleToken } from './google';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -100,6 +103,33 @@ export async function continueWithGoogle(token: string): Promise<ActionState> {
     return { error: UNEXPECTED_ERROR };
   }
   redirect('/');
+}
+
+/** Saves the details that fill in the next order's form. */
+export async function updateProfile(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await getUser();
+  if (!user) redirect('/login');
+
+  const name = text(form, 'name', 100);
+  const phoneText = text(form, 'phone', 30);
+  const phone = phoneText ? readPhone(phoneText) : null;
+  const governorate = text(form, 'governorate', 50);
+  const address = text(form, 'address', 500);
+  if (!name) return { error: 'اكتبي اسمك.' };
+  if (phoneText && !phone) return { error: 'اكتبي رقم موبايل مصري صحيح، زي 01012345678.' };
+  if (governorate && !GOVERNORATES.includes(governorate)) return { error: 'اختاري المحافظة.' };
+
+  try {
+    await query(
+      'UPDATE users SET full_name = $2, phone = $3, governorate = $4, address = $5 WHERE id = $1',
+      [user.id, name, phone, governorate || null, address || null],
+    );
+  } catch (error) {
+    console.error('Saving the profile failed:', error);
+    return { error: UNEXPECTED_ERROR };
+  }
+  revalidatePath('/', 'layout');
+  return { success: 'تم حفظ بياناتك.' };
 }
 
 export async function logOut(): Promise<void> {

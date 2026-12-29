@@ -3,18 +3,10 @@
 import { redirect } from 'next/navigation';
 import { type ActionState, UNEXPECTED_ERROR, text } from '@/lib/action';
 import { transaction } from '@/lib/db';
+import { readPhone } from '@/lib/phone';
 import { getUser } from '@/lib/session';
 import { GOVERNORATES } from './governorates';
 import { openCart } from './sealed-cart';
-
-/** Accepts Arabic digits, spaces and the +20 prefix. Returns 01xxxxxxxxx or null. */
-function readPhone(value: string): string | null {
-  const phone = value
-    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/\D/g, '')
-    .replace(/^(?:00)?20(?=1)/, '0');
-  return /^01[0125]\d{8}$/.test(phone) ? phone : null;
-}
 
 /** Turns the customer's cart into an order for the admin to review. */
 export async function sendOrder(_state: ActionState, form: FormData): Promise<ActionState> {

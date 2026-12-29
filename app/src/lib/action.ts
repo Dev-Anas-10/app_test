@@ -1,5 +1,5 @@
 /** What a form shows after it was submitted. Null means nothing to show. */
-export type ActionState = { error: string } | null;
+export type ActionState = { error?: string; success?: string } | null;
 
 export const UNEXPECTED_ERROR = 'حصلت مشكلة عندنا. جرّبي تاني بعد شوية.';
 

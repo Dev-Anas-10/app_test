@@ -29,9 +29,12 @@ export default async function OrderSentPage({ searchParams }: OrderSentPageProps
         <h1>طلبك وصل للمشرف</h1>
         <p>
           رقم الطلب <strong dir="ltr">{order.order_number}</strong>. المشرف هيراجع المنتجات والأسعار
-          ويتواصل معاكِ. لو عندك سؤال، اضغطي على زرار الدعم فوق واذكري رقم الطلب.
+          وتقدري تتابعي حالته من «طلباتي».
         </p>
-        <Link href="/" className="primaryButton">
+        <Link href={`/orders/${id}`} className="primaryButton">
+          متابعة الطلب
+        </Link>
+        <Link href="/" className="pillButton">
           استخراج سلة تانية
         </Link>
       </main>

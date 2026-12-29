@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { logOut } from '@/features/account/actions';
 import { getUser } from '@/lib/session';
 import { getSupport } from '@/lib/support';
+import { AccountMenu } from './AccountMenu';
 import styles from './Header.module.css';
 import { MainLogo } from './Logo';
 import { SupportButton } from './SupportButton';
@@ -19,12 +19,12 @@ export async function Header({ showLogo = true }: { showLogo?: boolean }) {
       )}
       <div className={styles.actions}>
         {user ? (
-          <form action={logOut} className={styles.account}>
-            <span className={styles.name}>أهلاً، {user.full_name}</span>
-            <button type="submit" className="pillButton">
-              خروج
-            </button>
-          </form>
+          <>
+            <AccountMenu name={user.full_name} />
+            <Link href="/orders" className="pillButton dark">
+              طلباتي
+            </Link>
+          </>
         ) : (
           <>
             <Link href="/login" className="pillButton">

@@ -1,0 +1,50 @@
+.section {
+  display: grid;
+  gap: 20px;
+  margin-top: var(--section-gap);
+}
+
+.section p {
+  color: var(--muted);
+}
+
+.methods {
+  display: grid;
+  gap: 12px;
+}
+
+.methods li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* The files have wide white margins, which this crops. */
+.logo {
+  flex-shrink: 0;
+  width: 126px;
+  height: 84px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-image);
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .methods {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .methods li {
+    padding: 16px;
+  }
+
+  .logo {
+    width: 150px;
+    height: 100px;
+  }
+}

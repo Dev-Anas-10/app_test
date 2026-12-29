@@ -1,0 +1,23 @@
+.badge {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge[data-group='review'] {
+  background: #fbe9c4;
+  color: #6b4700;
+}
+
+.badge[data-group='approved'] {
+  background: #dcefe3;
+  color: #1c5b39;
+}
+
+.badge[data-group='closed'] {
+  background: #fbe0da;
+  color: #8a2614;
+}

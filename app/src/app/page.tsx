@@ -4,6 +4,7 @@ import { Guarantees } from '@/components/home/Guarantees';
 import { Header } from '@/components/home/Header';
 import { Hero } from '@/components/home/Hero';
 import { HowItWorks } from '@/components/home/HowItWorks';
+import { PaymentMethods } from '@/components/home/PaymentMethods';
 import { announcement } from '@/content/home';
 
 export default function HomePage() {
@@ -13,6 +14,7 @@ export default function HomePage() {
       <Header showLogo={false} />
       <main>
         <Hero />
+        <PaymentMethods />
         <HowItWorks />
         <Guarantees />
         <Faq />

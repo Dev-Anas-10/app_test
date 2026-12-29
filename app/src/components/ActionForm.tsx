@@ -27,6 +27,9 @@ export function ActionForm({ action, submitLabel, children }: ActionFormProps) {
       <p role="alert" className={styles.error}>
         {!pending && state?.error}
       </p>
+      <p role="status" className={styles.success}>
+        {!pending && state?.success}
+      </p>
       <button type="submit" className="primaryButton" aria-disabled={pending}>
         {pending && <span className="spinner" aria-hidden="true" />}
         {submitLabel}
