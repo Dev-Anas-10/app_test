@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/ActionForm';
 import { Badge, Field, Ltr, Meter, PageHeader } from '@/components/ui';
 import { type SearchParams, first } from '@/features/orders/filters';
-import { ShipmentFields } from '@/features/shipments/ShipmentFields';
+import { NewShipmentFields } from '@/features/shipments/ShipmentFields';
 import { createShipment } from '@/features/shipments/actions';
 import { listOrdersReadyToShip, listShipments } from '@/features/shipments/queries';
 import { requireAdmin } from '@/lib/auth';
+import { formatDate } from '@/lib/dates';
 import { formatEgp, formatNumber } from '@/lib/format';
 import { SHIPMENT_STATUS, isKeyOf } from '@/lib/labels';
 
@@ -38,7 +39,9 @@ export default async function ShipmentsPage({
       <details className="card">
         <summary>إنشاء شحنة جديدة</summary>
         <ActionForm action={createShipment}>
-          <ShipmentFields />
+          <div className="formGrid">
+            <NewShipmentFields />
+          </div>
           <div className="actions" style={{ marginTop: 16 }}>
             <button type="submit" className="button primary">
               إنشاء الشحنة
@@ -85,7 +88,7 @@ export default async function ShipmentsPage({
                 <th>السعة</th>
                 <th>القيمة</th>
                 <th>شركة الشحن</th>
-                <th>الوصول المتوقع</th>
+                <th>التواريخ</th>
               </tr>
             </thead>
             <tbody>
@@ -117,11 +120,20 @@ export default async function ShipmentsPage({
                       </div>
                     )}
                   </td>
-                  <td className="number">
-                    {shipment.estimated_arrival_date ? (
-                      <Ltr>{shipment.estimated_arrival_date}</Ltr>
-                    ) : (
-                      <span className="muted">غير محدد</span>
+                  <td className="number small">
+                    <div>الإنشاء: {formatDate(shipment.created_at)}</div>
+                    <div>
+                      المتوقع:{' '}
+                      {shipment.estimated_arrival_date ? (
+                        <Ltr>{shipment.estimated_arrival_date}</Ltr>
+                      ) : (
+                        'غير محدد'
+                      )}
+                    </div>
+                    {shipment.actual_arrival_date && (
+                      <div className="strong">
+                        وصلت: <Ltr>{shipment.actual_arrival_date}</Ltr>
+                      </div>
                     )}
                   </td>
                 </tr>

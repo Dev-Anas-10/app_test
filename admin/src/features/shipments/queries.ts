@@ -14,7 +14,9 @@ export interface Shipment {
   tracking_number: string | null;
   tracking_url: string | null;
   estimated_arrival_date: string | null;
+  actual_arrival_date: string | null;
   admin_notes: string | null;
+  created_at: Date;
   orders: number;
   pieces: number;
   value_egp: number;
@@ -22,7 +24,8 @@ export interface Shipment {
 
 const SELECT_SHIPMENT = `
   SELECT s.id, s.shipment_number, s.name, s.status, s.max_items, s.max_orders, s.carrier,
-         s.tracking_number, s.tracking_url, s.estimated_arrival_date, s.admin_notes,
+         s.tracking_number, s.tracking_url, s.estimated_arrival_date, s.actual_arrival_date,
+         s.admin_notes, s.created_at,
          content.orders, content.pieces, content.value_egp
   FROM shipments s
   CROSS JOIN LATERAL (

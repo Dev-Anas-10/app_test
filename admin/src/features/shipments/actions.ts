@@ -140,22 +140,24 @@ function readShipment(form: FormData) {
     trackingUrl: optionalUrl(form, 'trackingUrl', 'رابط التتبع'),
     estimatedArrival: optionalDate(form, 'estimatedArrival', 'تاريخ الوصول المتوقع'),
     notes: optionalText(form, 'notes'),
+    actualArrival: optionalDate(form, 'actualArrival', 'تاريخ الوصول الفعلي'),
   };
 }
 
+/** Creates a shipment with its name and expected date. The rest is filled in on its page. */
 export async function createShipment(_state: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
 
   let id = '';
   const result = await runAction(async () => {
-    const shipment = readShipment(form);
     const [created] = await query<{ id: string }>(
-      `INSERT INTO shipments
-         (name, max_items, max_orders, carrier, tracking_number, tracking_url,
-          estimated_arrival_date, admin_notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO shipments (name, estimated_arrival_date)
+       VALUES ($1, $2)
        RETURNING id`,
-      Object.values(shipment),
+      [
+        requiredText(form, 'name', 'اسم الشحنة'),
+        optionalDate(form, 'estimatedArrival', 'تاريخ الوصول المتوقع'),
+      ],
     );
     id = created.id;
     return '';
@@ -184,7 +186,8 @@ export async function updateShipment(
       await client.query(
         `UPDATE shipments
          SET name = $3, max_items = $4, max_orders = $5, carrier = $6, tracking_number = $7,
-             tracking_url = $8, estimated_arrival_date = $9, admin_notes = $10, status = $2
+             tracking_url = $8, estimated_arrival_date = $9, admin_notes = $10,
+             actual_arrival_date = $11, status = $2
          WHERE id = $1`,
         [shipmentId, status, ...Object.values(shipment)],
       );

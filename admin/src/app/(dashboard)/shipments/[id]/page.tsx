@@ -12,6 +12,7 @@ import {
   listShipmentOrders,
 } from '@/features/shipments/queries';
 import { requireAdmin } from '@/lib/auth';
+import { formatDate } from '@/lib/dates';
 import { isUuid, safeUrl } from '@/lib/form';
 import { formatEgp } from '@/lib/format';
 import { ORDER_STATUS, SHIPMENT_STATUS } from '@/lib/labels';
@@ -33,7 +34,8 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
         title={shipment.name}
         description={
           <>
-            <Ltr>{shipment.shipment_number}</Ltr> <Badge {...SHIPMENT_STATUS[shipment.status]} />
+            <Ltr>{shipment.shipment_number}</Ltr> <Badge {...SHIPMENT_STATUS[shipment.status]} />{' '}
+            اتعملت {formatDate(shipment.created_at)}
           </>
         }
       >
