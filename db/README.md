@@ -22,7 +22,7 @@ PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
 
 An order can also end as `rejected` or `cancelled`. A rejected first payment returns the order to `awaiting_payment`.
 
-`orders.payment_plan` says how the customer pays: `full`, or `deposit` for half now and the rest in cash on delivery. That cash is a second row in `payments`, with the method `cash_on_delivery`. What is left to pay is always `total_egp` minus the verified payments.
+`orders.payment_plan` says how the customer pays: `full`, or `deposit` for half now and the rest in cash on delivery. That cash is a second row in `payments`, with the method `cash_on_delivery`. `orders.payment_fee_egp` is the Vodafone Cash fee and is part of `total_egp`. What is left to pay is always `total_egp` minus the verified payments.
 
 ## Conventions
 
