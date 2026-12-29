@@ -2,6 +2,12 @@
 
 A separate Next.js app on `127.0.0.1:8000`. It reads and writes the PostgreSQL database defined in `new-project/db`.
 
+Then create your admin account:
+
+```powershell
+   sudo docker compose exec app node /luvera/admin/scripts/create-admin.mjs
+   ```
+
 ## First run
 
 Apply the migrations in `new-project/db` first. Then, from this folder:
