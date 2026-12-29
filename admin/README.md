@@ -4,7 +4,7 @@ A separate Next.js app on `127.0.0.1:8000`. It reads and writes the PostgreSQL d
 
 Then create your admin account:
 
-```powershell
+   ```powershell
    sudo docker compose exec app node /luvera/admin/scripts/create-admin.mjs
    ```
 
