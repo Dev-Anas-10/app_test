@@ -25,10 +25,11 @@ export async function Header({ showLogo = true }: { showLogo?: boolean }) {
             طلباتي
           </Link>
           <SupportButton support={support} />
-          <Link href="/#new-order" className="pillButton accent">
+          {/* A plain link, because Link does not scroll again when the address already ends with it. */}
+          <a href="/#new-order" className="pillButton accent">
             <Icon path="M12 5v14M5 12h14" />
             طلب جديد
-          </Link>
+          </a>
         </nav>
       ) : (
         <div className={styles.actions}>
