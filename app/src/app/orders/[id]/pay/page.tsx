@@ -12,7 +12,12 @@ import { Header } from '@/components/home/Header';
 import { OrderItems } from '@/features/orders/OrderItems';
 import { getOrder } from '@/features/orders/queries';
 import { submitPayment } from '@/features/payments/actions';
-import { type PaymentPlan, amountDue } from '@/features/payments/amounts';
+import {
+  type PaymentPlan,
+  VODAFONE_CASH_FEE_PERCENT,
+  amountDue,
+  paymentFee,
+} from '@/features/payments/amounts';
 import { type PaymentAccount, listPaymentAccounts } from '@/features/payments/queries';
 import { formatEgp } from '@/lib/format';
 import { getUser } from '@/lib/session';
@@ -94,7 +99,12 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
             <fieldset className={styles.card}>
               <legend>هتحوّلي إزاي؟</legend>
               {accounts.map((account, index) => (
-                <AccountChoice key={account.id} account={account} isFirst={index === 0} />
+                <AccountChoice
+                  key={account.id}
+                  account={account}
+                  total={order.total_egp}
+                  isFirst={index === 0}
+                />
               ))}
             </fieldset>
 
@@ -119,17 +129,50 @@ export default async function PayPage({ params }: { params: Promise<{ id: string
   );
 }
 
-function AccountChoice({ account, isFirst }: { account: PaymentAccount; isFirst: boolean }) {
+interface AccountChoiceProps {
+  account: PaymentAccount;
+  total: number;
+  isFirst: boolean;
+}
+
+function AccountChoice({ account, total, isFirst }: AccountChoiceProps) {
   const { name, identifier, logo } = METHODS[account.method];
+  const fee = paymentFee(account.method, total);
   return (
     <div className={styles.account}>
       <label className={styles.choice}>
         <input type="radio" name="account" value={account.id} required defaultChecked={isFirst} />
-        <strong>{name}</strong>
+        <span>
+          <strong>{name}</strong>
+          {fee > 0 && (
+            <span className="muted">رسوم دفع فودافون كاش {VODAFONE_CASH_FEE_PERCENT}%</span>
+          )}
+        </span>
         {logo && <Image src={logo} alt="" className={styles.logo} sizes="90px" />}
       </label>
       {/* Shown by the stylesheet for the chosen account only. */}
       <div className={styles.transfer}>
+        {/* The stylesheet shows the amounts of the chosen plan only. */}
+        {PLANS.map((plan) => (
+          <dl key={plan} className={styles.sums} data-plan={plan}>
+            {fee > 0 && (
+              <>
+                <div>
+                  <dt>{plan === 'full' ? 'إجمالي الطلب' : '50% من الطلب'}</dt>
+                  <dd>{formatEgp(amountDue(plan, total))}</dd>
+                </div>
+                <div>
+                  <dt>رسوم فودافون كاش ({VODAFONE_CASH_FEE_PERCENT}% من الإجمالي)</dt>
+                  <dd>{formatEgp(fee)}</dd>
+                </div>
+              </>
+            )}
+            <div className={styles.due}>
+              <dt>المبلغ اللي هتحوّليه</dt>
+              <dd>{formatEgp(amountDue(plan, total) + fee)}</dd>
+            </div>
+          </dl>
+        ))}
         <p>
           حوّلي على {identifier}:
           <bdi className={styles.identifier}>{account.account_identifier}</bdi>

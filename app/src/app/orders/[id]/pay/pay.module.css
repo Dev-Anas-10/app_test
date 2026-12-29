@@ -84,6 +84,34 @@
   display: grid;
 }
 
+/* What to transfer, for the plan chosen above. */
+.sums {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--canvas);
+  border-radius: 16px;
+}
+
+.sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sums dd {
+  flex-shrink: 0;
+}
+
+.sums .due {
+  font-weight: 600;
+}
+
+.page:has(input[value='full']:checked) .sums[data-plan='deposit'],
+.page:has(input[value='deposit']:checked) .sums[data-plan='full'] {
+  display: none;
+}
+
 /* One tap selects the whole number, ready to copy. */
 .identifier {
   display: block;

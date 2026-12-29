@@ -36,6 +36,8 @@ interface ReviewItemsProps {
   items: OrderItem[];
   serviceFeePercent: number;
   shippingFee: number;
+  /** The Vodafone Cash fee, fixed when the customer paid. */
+  paymentFee: number;
   savedTotal: number;
   /** Approved orders ask for confirmation before their total changes. */
   isApproved: boolean;
@@ -46,6 +48,7 @@ export function ReviewItems({
   items,
   serviceFeePercent,
   shippingFee,
+  paymentFee,
   savedTotal,
   isApproved,
   readOnly,
@@ -66,6 +69,7 @@ export function ReviewItems({
     })),
     serviceFeePercent,
     shippingFee,
+    paymentFee,
   );
   const totalChanged = totals.total !== savedTotal;
 
@@ -188,6 +192,12 @@ export function ReviewItems({
           <dt>الشحن</dt>
           <dd>{formatEgp(shippingFee)}</dd>
         </div>
+        {paymentFee > 0 && (
+          <div>
+            <dt>رسوم فودافون كاش</dt>
+            <dd>{formatEgp(paymentFee)}</dd>
+          </div>
+        )}
         <div className={styles.grandTotal}>
           <dt>الإجمالي</dt>
           <dd>{formatEgp(totals.total)}</dd>

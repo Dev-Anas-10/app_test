@@ -107,6 +107,7 @@ export interface OrderExportRow {
   items_subtotal_egp: number;
   service_fee_egp: number;
   shipping_fee_egp: number;
+  payment_fee_egp: number;
   total_egp: number;
   payment_plan: PaymentPlan | null;
   paid_egp: number;
@@ -128,7 +129,7 @@ export async function listOrdersForExport(
     `SELECT o.order_number, o.created_at, o.customer_name, o.customer_phone, u.email,
             o.shipping_governorate, o.shipping_address, o.customer_notes, ${SHOWN_STATUS} AS status,
             s.name AS shipment_name, items.pieces, items.items,
-            o.items_subtotal_egp, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
+            o.items_subtotal_egp, o.service_fee_egp, o.shipping_fee_egp, o.payment_fee_egp, o.total_egp,
             o.payment_plan, ${PAID_EGP} AS paid_egp, payment.payment_methods, payment.transaction_references,
             o.source_url
      ${ORDER_JOINS}
@@ -171,6 +172,7 @@ export interface OrderDetail {
   profit_margin_percent: number;
   service_fee_percent: number;
   shipping_fee_egp: number;
+  payment_fee_egp: number;
   total_egp: number;
   payment_plan: PaymentPlan | null;
   payment_due_at: Date | null;
@@ -243,7 +245,7 @@ export async function getOrder(id: string) {
       `SELECT o.id, o.order_number, ${SHOWN_STATUS} AS status, o.updated_at::text AS version, u.email,
               o.customer_name, o.customer_phone, o.shipping_governorate, o.shipping_address,
               o.customer_notes, o.source_url, o.sar_to_egp_rate, o.profit_margin_percent,
-              o.service_fee_percent, o.shipping_fee_egp, o.total_egp, o.payment_plan, o.payment_due_at,
+              o.service_fee_percent, o.shipping_fee_egp, o.payment_fee_egp, o.total_egp, o.payment_plan, o.payment_due_at,
               o.admin_comment, o.rejection_reason, o.reviewed_at,
               reviewer.full_name AS reviewer_name,
               o.cancelled_by, o.cancelled_at, o.cancellation_reason,

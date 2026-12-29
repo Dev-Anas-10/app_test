@@ -22,6 +22,7 @@ interface LockedOrder {
   version: string;
   service_fee_percent: number;
   shipping_fee_egp: number;
+  payment_fee_egp: number;
   total_egp: number;
 }
 
@@ -29,7 +30,8 @@ interface LockedOrder {
 async function lockOrder(client: PoolClient, orderId: string): Promise<LockedOrder> {
   const { rows } = isUuid(orderId)
     ? await client.query<LockedOrder>(
-        `SELECT status, updated_at::text AS version, service_fee_percent, shipping_fee_egp, total_egp
+        `SELECT status, updated_at::text AS version, service_fee_percent, shipping_fee_egp,
+                payment_fee_egp, total_egp
          FROM orders
          WHERE id = $1
          FOR UPDATE`,
@@ -97,7 +99,12 @@ export async function reviewOrder(
         }
       }
 
-      const totals = calculateTotals(items, order.service_fee_percent, order.shipping_fee_egp);
+      const totals = calculateTotals(
+        items,
+        order.service_fee_percent,
+        order.shipping_fee_egp,
+        order.payment_fee_egp,
+      );
       const totalChanged = totals.total !== order.total_egp;
       if (
         totalChanged &&
@@ -233,6 +240,7 @@ export async function reviewPayment(
           `UPDATE orders
            SET status = 'awaiting_payment',
                payment_plan = NULL,
+               payment_fee_egp = 0,
                payment_due_at = now() + make_interval(mins => settings.payment_window_minutes)
            FROM store_settings settings
            WHERE orders.id = $1`,

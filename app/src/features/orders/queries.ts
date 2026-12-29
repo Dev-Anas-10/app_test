@@ -50,6 +50,8 @@ export interface OrderDetail {
   service_fee_percent: number;
   service_fee_egp: number;
   shipping_fee_egp: number;
+  /** The Vodafone Cash fee. Set once the customer has paid that way. */
+  payment_fee_egp: number;
   total_egp: number;
   payment_plan: PaymentPlan | null;
   admin_comment: string | null;
@@ -99,7 +101,8 @@ export interface TrackingUpdate {
 export async function getOrder(orderId: string, userId: string) {
   const [order] = await query<OrderDetail>(
     `SELECT o.id, o.order_number, ${STATUS_COLUMNS}, o.created_at, o.items_subtotal_egp,
-            o.service_fee_percent, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
+            o.service_fee_percent, o.service_fee_egp, o.shipping_fee_egp, o.payment_fee_egp,
+            o.total_egp,
             o.payment_plan, o.admin_comment, o.rejection_reason, o.cancellation_reason,
             o.delivery_carrier, o.delivery_tracking_number, o.delivery_tracking_url,
             o.delivery_note, o.estimated_delivery_date::text AS estimated_delivery,

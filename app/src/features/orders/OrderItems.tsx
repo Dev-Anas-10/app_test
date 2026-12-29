@@ -50,6 +50,12 @@ export function OrderItems({ title, order, items }: OrderItemsProps) {
           <dt>الشحن</dt>
           <dd>{order.shipping_fee_egp > 0 ? formatEgp(order.shipping_fee_egp) : 'مجاني'}</dd>
         </div>
+        {order.payment_fee_egp > 0 && (
+          <div>
+            <dt>رسوم فودافون كاش</dt>
+            <dd>{formatEgp(order.payment_fee_egp)}</dd>
+          </div>
+        )}
         <div className={styles.total}>
           <dt>الإجمالي</dt>
           <dd>{formatEgp(order.total_egp)}</dd>

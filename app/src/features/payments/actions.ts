@@ -5,8 +5,8 @@ import { readContact } from '@/features/account/contact';
 import { type ActionState, UNEXPECTED_ERROR, text } from '@/lib/action';
 import { transaction } from '@/lib/db';
 import { getUser } from '@/lib/session';
-import { amountDue } from './amounts';
-import { PAYABLE_ORDER_COLUMNS, type PayableOrder } from './queries';
+import { amountDue, paymentFee } from './amounts';
+import { PAYABLE_ORDER_COLUMNS, type PayableOrder, type PaymentMethod } from './queries';
 
 /** A problem whose message is written for the customer. */
 class PaymentProblem extends Error {}
@@ -47,11 +47,13 @@ export async function submitPayment(
         throw new PaymentProblem('إجمالي الطلب اتغيّر. حدّثي الصفحة وراجعي المبلغ الجديد.');
       }
 
-      const { rows: accounts } = await client.query<{ method: string }>(
+      const { rows: accounts } = await client.query<{ method: PaymentMethod }>(
         'SELECT method FROM payment_accounts WHERE id::text = $1 AND is_active',
         [accountId],
       );
       if (!accounts[0]) throw new PaymentProblem('طريقة الدفع دي مش متاحة. اختاري طريقة تانية.');
+
+      const fee = paymentFee(accounts[0].method, order.total_egp);
 
       const contact = readContact(form, true);
       if ('error' in contact) throw new PaymentProblem(contact.error);
@@ -59,9 +61,10 @@ export async function submitPayment(
       await client.query(
         `UPDATE orders
          SET status = 'payment_under_review', payment_plan = $2, customer_name = $3,
-             customer_phone = $4, shipping_governorate = $5, shipping_address = $6
+             customer_phone = $4, shipping_governorate = $5, shipping_address = $6,
+             payment_fee_egp = $7
          WHERE id = $1`,
-        [order.id, plan, contact.name, ...address],
+        [order.id, plan, contact.name, ...address, fee],
       );
       // Remembered so the next order's form is already filled in.
       await client.query(
@@ -72,7 +75,7 @@ export async function submitPayment(
       await client.query(
         `INSERT INTO payments (order_id, method, amount_egp, transaction_reference)
          VALUES ($1, $2, $3, $4)`,
-        [order.id, accounts[0].method, amountDue(plan, order.total_egp), reference],
+        [order.id, accounts[0].method, amountDue(plan, order.total_egp) + fee, reference],
       );
       await client.query(
         `INSERT INTO order_events

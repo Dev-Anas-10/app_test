@@ -89,6 +89,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 items={items}
                 serviceFeePercent={order.service_fee_percent}
                 shippingFee={order.shipping_fee_egp}
+                paymentFee={order.payment_fee_egp}
                 savedTotal={order.total_egp}
                 isApproved={!isOpen}
                 readOnly={readOnly}
