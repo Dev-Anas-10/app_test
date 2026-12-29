@@ -11,7 +11,12 @@ import {
   ordersHref,
   parseOrderFilters,
 } from '@/features/orders/filters';
-import { PAGE_SIZE, countOrdersByStatus, listOrders } from '@/features/orders/queries';
+import {
+  PAGE_SIZE,
+  countOrdersByStatus,
+  countPaymentsToReview,
+  listOrders,
+} from '@/features/orders/queries';
 import { assignOrders } from '@/features/shipments/actions';
 import { listShipmentOptions } from '@/features/shipments/queries';
 import { requireAdmin } from '@/lib/auth';
@@ -25,9 +30,10 @@ export const metadata: Metadata = { title: 'الطلبات' };
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireAdmin();
   const filters = parseOrderFilters(await searchParams);
-  const [{ orders, total }, counts, shipments] = await Promise.all([
+  const [{ orders, total }, counts, payments, shipments] = await Promise.all([
     listOrders(filters),
     countOrdersByStatus(),
+    countPaymentsToReview(),
     listShipmentOptions(),
   ]);
 
@@ -36,7 +42,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const count = Object.entries(counts)
       .filter(([status]) => (included as readonly string[]).includes(status))
       .reduce((sum, [, value]) => sum + (value ?? 0), 0);
-    return { key: key as OrderTab, label: tab.label, count };
+    return { key: key as OrderTab, label: tab.label, count: key === 'payment' ? payments : count };
   });
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -164,7 +170,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td>
                       {order.customer_name}
                       <div className="muted small">
-                        <Ltr>{order.customer_phone}</Ltr>
+                        {order.customer_phone && <Ltr>{order.customer_phone}</Ltr>}
                       </div>
                     </td>
                     <td>
@@ -182,7 +188,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       </div>
                       <span className="muted small">{formatNumber(order.pieces)} قطعة متاحة</span>
                     </td>
-                    <td className="number strong">{formatEgp(order.total_egp)}</td>
+                    <td className="number">
+                      <span className="strong">{formatEgp(order.total_egp)}</span>
+                      {order.paid_egp > 0 && order.paid_egp < order.total_egp && (
+                        <div className="small">باقي {formatEgp(order.total_egp - order.paid_egp)}</div>
+                      )}
+                    </td>
                     <td>
                       {order.shipment_id ? (
                         <Link href={`/shipments/${order.shipment_id}`}>{order.shipment_name}</Link>

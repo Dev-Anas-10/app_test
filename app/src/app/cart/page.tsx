@@ -8,7 +8,6 @@ import { Header } from '@/components/home/Header';
 import { cartForm } from '@/content/home';
 import { sendOrder } from '@/features/cart/actions';
 import { extractCart } from '@/features/cart/extract';
-import { GOVERNORATES } from '@/features/cart/governorates';
 import { sealCart } from '@/features/cart/sealed-cart';
 import { findSheinLink } from '@/features/cart/shein-link';
 import { getUser } from '@/lib/session';
@@ -58,47 +57,10 @@ export default async function CartPage({ searchParams }: CartPageProps) {
               <>
                 <div>
                   <h2>ابعتي طلبك للمشرف</h2>
-                  <p className="muted">المشرف هيراجع التوافر والمقاسات والسعر النهائي قبل الدفع.</p>
+                  <p className="muted">المشرف هيراجع التوافر والمقاسات والسعر النهائي. بعد الموافقة هتدفعي وتكتبي عنوانك.</p>
                 </div>
                 <ActionForm action={sendOrder} submitLabel="إرسال للمشرف للمراجعة">
                   <input type="hidden" name="cart" value={sealCart(cart, user.id)} />
-                  <Field label="اسم المستلم">
-                    <input
-                      name="name"
-                      autoComplete="name"
-                      maxLength={100}
-                      required
-                      defaultValue={user.full_name}
-                    />
-                  </Field>
-                  <Field label="رقم الموبايل">
-                    <input
-                      name="phone"
-                      type="tel"
-                      dir="ltr"
-                      autoComplete="tel"
-                      placeholder="01012345678"
-                      required
-                      defaultValue={user.phone ?? ''}
-                    />
-                  </Field>
-                  <Field label="المحافظة">
-                    <select name="governorate" required defaultValue={user.governorate ?? ''}>
-                      <option value="">اختاري المحافظة</option>
-                      {GOVERNORATES.map((governorate) => (
-                        <option key={governorate}>{governorate}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="العنوان بالتفصيل">
-                    <textarea
-                      name="address"
-                      autoComplete="street-address"
-                      maxLength={500}
-                      required
-                      defaultValue={user.address ?? ''}
-                    />
-                  </Field>
                   <Field label="ملاحظات (اختياري)">
                     <textarea
                       name="notes"

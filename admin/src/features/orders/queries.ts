@@ -9,7 +9,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
 } from '@/lib/labels';
-import { type OrderFilters, buildOrderWhere } from './filters';
+import { HAS_PAYMENT_TO_REVIEW, type OrderFilters, buildOrderWhere } from './filters';
 
 export const PAGE_SIZE = 50;
 
@@ -18,13 +18,20 @@ const ORDER_JOINS = `
   JOIN users u ON u.id = o.user_id
   LEFT JOIN shipments s ON s.id = o.shipment_id`;
 
+/** What has been confirmed as received for an order `o`. */
+const PAID_EGP = `(
+  SELECT coalesce(sum(p.amount_egp), 0) FROM payments p
+  WHERE p.order_id = o.id AND p.status = 'verified'
+)`;
+
 export interface OrderRow {
   id: string;
   order_number: string;
   status: OrderStatus;
   customer_name: string;
-  customer_phone: string;
+  customer_phone: string | null;
   total_egp: number;
+  paid_egp: number;
   created_at: Date;
   shipment_id: string | null;
   shipment_name: string | null;
@@ -42,7 +49,7 @@ export async function listOrders(
     query<OrderRow>(
       `SELECT o.id, o.order_number, o.status, o.customer_name, o.customer_phone,
               o.total_egp, o.created_at, o.shipment_id, s.name AS shipment_name,
-              items.pieces, items.images
+              items.pieces, items.images, ${PAID_EGP} AS paid_egp
        ${ORDER_JOINS}
        CROSS JOIN LATERAL (
          SELECT coalesce(sum(i.quantity) FILTER (WHERE i.status = 'available'), 0)::int AS pieces,
@@ -69,14 +76,22 @@ export const countOrdersByStatus = cache(async (): Promise<Partial<Record<OrderS
   return Object.fromEntries(rows.map((row) => [row.status, row.count]));
 });
 
+/** How many orders have a payment to check, whatever their status is. */
+export const countPaymentsToReview = cache(async (): Promise<number> => {
+  const [row] = await query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM orders o WHERE ${HAS_PAYMENT_TO_REVIEW}`,
+  );
+  return row.count;
+});
+
 export interface OrderExportRow {
   order_number: string;
   created_at: Date;
   customer_name: string;
-  customer_phone: string;
+  customer_phone: string | null;
   email: string;
   shipping_governorate: string | null;
-  shipping_address: string;
+  shipping_address: string | null;
   customer_notes: string | null;
   status: OrderStatus;
   shipment_name: string | null;
@@ -86,9 +101,9 @@ export interface OrderExportRow {
   service_fee_egp: number;
   shipping_fee_egp: number;
   total_egp: number;
-  payment_method: PaymentMethod | null;
-  sender_identifier: string | null;
-  transaction_reference: string | null;
+  paid_egp: number;
+  payment_methods: PaymentMethod[] | null;
+  transaction_references: string | null;
   source_url: string;
 }
 
@@ -106,8 +121,8 @@ export async function listOrdersForExport(
             o.shipping_governorate, o.shipping_address, o.customer_notes, o.status,
             s.name AS shipment_name, items.pieces, items.items,
             o.items_subtotal_egp, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
-            payment.method AS payment_method, payment.sender_identifier,
-            payment.transaction_reference, o.source_url
+            ${PAID_EGP} AS paid_egp, payment.payment_methods, payment.transaction_references,
+            o.source_url
      ${ORDER_JOINS}
      CROSS JOIN LATERAL (
        SELECT coalesce(sum(i.quantity), 0)::int AS pieces,
@@ -118,8 +133,13 @@ export async function listOrdersForExport(
        FROM order_items i
        WHERE i.order_id = o.id AND i.status = 'available'
      ) items
-     LEFT JOIN payments payment
-       ON payment.order_id = o.id AND payment.status IN ('submitted', 'verified')
+     CROSS JOIN LATERAL (
+       SELECT array_agg(DISTINCT p.method::text) AS payment_methods,
+              string_agg(coalesce(p.transaction_reference, p.sender_identifier), ' ; '
+                         ORDER BY p.submitted_at) AS transaction_references
+       FROM payments p
+       WHERE p.order_id = o.id AND p.status IN ('submitted', 'verified')
+     ) payment
      ${where}
      ORDER BY o.created_at DESC, o.id`,
     values,
@@ -134,9 +154,9 @@ export interface OrderDetail {
   version: string;
   email: string;
   customer_name: string;
-  customer_phone: string;
+  customer_phone: string | null;
   shipping_governorate: string | null;
-  shipping_address: string;
+  shipping_address: string | null;
   customer_notes: string | null;
   source_url: string;
   sar_to_egp_rate: number;
@@ -183,7 +203,7 @@ export interface Payment {
   method: PaymentMethod;
   status: PaymentStatus;
   amount_egp: number;
-  sender_identifier: string;
+  sender_identifier: string | null;
   transaction_reference: string | null;
   receipt_url: string | null;
   admin_note: string | null;

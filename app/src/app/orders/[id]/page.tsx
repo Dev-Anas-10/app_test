@@ -4,8 +4,14 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Header } from '@/components/home/Header';
 import { StatusBadge } from '@/features/orders/StatusBadge';
-import { type OrderDetail, type OrderItem, getOrder } from '@/features/orders/queries';
+import {
+  type OrderDetail,
+  type OrderItem,
+  type OrderPayment,
+  getOrder,
+} from '@/features/orders/queries';
 import { ORDER_STATUS, ORDER_STEPS, SHIPMENT_STATUS } from '@/features/orders/status';
+import { canPay } from '@/features/payments/queries';
 import { formatDate, formatEgp } from '@/lib/format';
 import { getUser } from '@/lib/session';
 import styles from '../orders.module.css';
@@ -18,11 +24,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   const result = await getOrder((await params).id, user.id);
   if (!result) redirect('/orders');
-  const { order, items } = result;
+  const { order, items, payments } = result;
 
   const { description, group } = ORDER_STATUS[order.status];
   const currentStep = ORDER_STEPS.findIndex((step) => step.statuses.includes(order.status));
-  const reason = order.rejection_reason ?? order.cancellation_reason ?? order.payment_note;
+  const reason = order.rejection_reason ?? order.cancellation_reason;
 
   return (
     <>
@@ -66,6 +72,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           )}
         </section>
 
+        {group === 'approved' && <PaymentCard order={order} payments={payments} />}
         <DeliveryCard order={order} />
 
         <section className={styles.card}>
@@ -101,6 +108,68 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </section>
       </main>
     </>
+  );
+}
+
+const PAYMENT_METHOD = {
+  instapay: 'إنستاباي',
+  vodafone_cash: 'فودافون كاش',
+  other_wallet: 'محفظة',
+};
+
+const PAYMENT_STATUS = {
+  submitted: 'بنراجعها',
+  verified: 'اتأكدت',
+  rejected: 'مرفوضة',
+};
+
+function PaymentCard({ order, payments }: { order: OrderDetail; payments: OrderPayment[] }) {
+  const paid = payments
+    .filter((payment) => payment.status === 'verified')
+    .reduce((sum, payment) => sum + payment.amount_egp, 0);
+  const left = Math.max(0, order.total_egp - paid);
+  const latest = payments.at(-1);
+  const showPayButton = canPay({
+    status: order.status,
+    total_egp: order.total_egp,
+    paid_egp: paid,
+    in_review: latest?.status === 'submitted',
+  });
+
+  return (
+    <section className={styles.card}>
+      <h2>الدفع</h2>
+      <dl className={styles.totals}>
+        {payments.map((payment) => (
+          <div key={payment.id}>
+            <dt>
+              {PAYMENT_METHOD[payment.method]} ({PAYMENT_STATUS[payment.status]})
+              {payment.transaction_reference && (
+                <span className="muted">
+                  {' '}
+                  رقم <bdi>{payment.transaction_reference}</bdi>
+                </span>
+              )}
+            </dt>
+            <dd>{formatEgp(payment.amount_egp)}</dd>
+          </div>
+        ))}
+        <div className={styles.total}>
+          <dt>{left > 0 ? 'الباقي عليكِ' : 'مدفوع بالكامل'}</dt>
+          <dd>{formatEgp(left > 0 ? left : paid)}</dd>
+        </div>
+      </dl>
+      {latest?.status === 'rejected' && (
+        <p className={styles.note}>
+          آخر دفعة ما اتأكدتش. {latest.admin_note}
+        </p>
+      )}
+      {showPayButton && (
+        <Link href={`/orders/${order.id}/pay`} className="primaryButton">
+          {paid > 0 ? 'ادفعي الباقي' : 'ادفعي دلوقتي'}
+        </Link>
+      )}
+    </section>
   );
 }
 

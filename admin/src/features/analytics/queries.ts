@@ -12,6 +12,8 @@ interface Summary {
   orders: number;
   paid_orders: number;
   paid_total: number;
+  /** Money confirmed as received, which is less when customers paid half. */
+  collected: number;
   open_total: number;
   service_fees: number;
 }
@@ -25,6 +27,10 @@ export async function getAnalytics(range: DateRange) {
       `SELECT count(*)::int AS orders,
               count(*) FILTER (WHERE o.status IN ${PAID})::int AS paid_orders,
               coalesce(sum(o.total_egp) FILTER (WHERE o.status IN ${PAID}), 0) AS paid_total,
+              coalesce(sum((
+                SELECT sum(p.amount_egp) FROM payments p
+                WHERE p.order_id = o.id AND p.status = 'verified'
+              )) FILTER (WHERE o.status IN ${PAID}), 0) AS collected,
               coalesce(sum(o.total_egp) FILTER (
                 WHERE o.status IN ('pending_review', 'awaiting_payment', 'payment_under_review')
               ), 0) AS open_total,

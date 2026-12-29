@@ -1,0 +1,143 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import instapay from '@/assets/instapay.png';
+import vodafoneCash from '@/assets/vodafone-cash.png';
+import { ActionForm } from '@/components/ActionForm';
+import { ContactFields } from '@/components/ContactFields';
+import { Field } from '@/components/Field';
+import { Header } from '@/components/home/Header';
+import { submitPayment } from '@/features/payments/actions';
+import { type PaymentPart, paymentOptions } from '@/features/payments/amounts';
+import {
+  type PaymentAccount,
+  canPay,
+  getPayableOrder,
+  listPaymentAccounts,
+} from '@/features/payments/queries';
+import { formatEgp } from '@/lib/format';
+import { getUser } from '@/lib/session';
+import styles from './pay.module.css';
+
+export const metadata: Metadata = { title: 'الدفع | لوفيرا' };
+
+const METHODS = {
+  instapay: { name: 'إنستاباي', identifier: 'عنوان الدفع', logo: instapay },
+  vodafone_cash: { name: 'فودافون كاش', identifier: 'رقم المحفظة', logo: vodafoneCash },
+  other_wallet: { name: 'محفظة أخرى', identifier: 'رقم المحفظة', logo: null },
+};
+
+const PARTS: Record<PaymentPart, { label: string; hint: string }> = {
+  full: { label: 'المبلغ كامل', hint: 'ومش هيفضل عليكِ حاجة.' },
+  half: { label: '50% من المبلغ', hint: 'والباقي تدفعيه بعدين من صفحة الطلب.' },
+  rest: { label: 'باقي المبلغ', hint: 'وكده يبقى الطلب مدفوع بالكامل.' },
+};
+
+export default async function PayPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await getUser();
+  if (!user) redirect('/login');
+
+  const { id } = await params;
+  const [order, accounts] = await Promise.all([getPayableOrder(id, user.id), listPaymentAccounts()]);
+  if (!order) redirect('/orders');
+  if (!canPay(order)) redirect(`/orders/${order.id}`);
+
+  const problem = order.is_late
+    ? 'مهلة الدفع انتهت، والأسعار ممكن تكون اتغيّرت. تواصلي معانا من زرار الدعم فوق عشان نفتحها تاني.'
+    : !accounts.length &&
+      'بيانات الدفع مش متاحة دلوقتي. تواصلي معانا من زرار الدعم فوق واذكري رقم الطلب.';
+
+  return (
+    <>
+      <Header />
+      <main className={styles.page}>
+        <Link href={`/orders/${order.id}`}>تفاصيل الطلب</Link>
+        <div>
+          <h1>
+            الدفع لطلب <bdi>{order.order_number}</bdi>
+          </h1>
+          <p className="muted">إجمالي الطلب {formatEgp(order.total_egp)}</p>
+        </div>
+
+        {problem ? (
+          <p className={styles.card}>{problem}</p>
+        ) : (
+          <ActionForm action={submitPayment.bind(null, order.id)} submitLabel="تم الدفع">
+            <input type="hidden" name="total" value={order.total_egp} />
+
+            <fieldset className={styles.card}>
+              <legend>هتدفعي كام؟</legend>
+              {paymentOptions(order.total_egp, order.paid_egp).map(({ part, amount }, index) => (
+                <label key={part} className={styles.choice}>
+                  <input type="radio" name="part" value={part} required defaultChecked={!index} />
+                  <span>
+                    <strong>{PARTS[part].label}</strong>
+                    <span className="muted">{PARTS[part].hint}</span>
+                  </span>
+                  <strong className={styles.amount}>{formatEgp(amount)}</strong>
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className={styles.card}>
+              <legend>هتحوّلي إزاي؟</legend>
+              {accounts.map((account, index) => (
+                <AccountChoice key={account.id} account={account} isFirst={index === 0} />
+              ))}
+            </fieldset>
+
+            {order.status === 'awaiting_payment' && (
+              <fieldset className={styles.card}>
+                <legend>هنوصّل الطلب لمين وفين؟</legend>
+                <ContactFields user={user} required />
+              </fieldset>
+            )}
+
+            <fieldset className={styles.card}>
+              <legend>بعد ما تحوّلي</legend>
+              <Field label="رقم عملية الدفع">
+                <input name="reference" dir="ltr" autoComplete="off" maxLength={100} required />
+              </Field>
+              <p className="muted">
+                هتلاقيه في رسالة تأكيد التحويل. المشرف هيراجع المبلغ ويأكد الدفع.
+              </p>
+            </fieldset>
+          </ActionForm>
+        )}
+      </main>
+    </>
+  );
+}
+
+function AccountChoice({ account, isFirst }: { account: PaymentAccount; isFirst: boolean }) {
+  const { name, identifier, logo } = METHODS[account.method];
+  return (
+    <div className={styles.account}>
+      <label className={styles.choice}>
+        <input type="radio" name="account" value={account.id} required defaultChecked={isFirst} />
+        <strong>{name}</strong>
+        {logo && <Image src={logo} alt="" className={styles.logo} sizes="90px" />}
+      </label>
+      {/* Shown by the stylesheet for the chosen account only. */}
+      <div className={styles.transfer}>
+        <p>
+          حوّلي على {identifier}:
+          <bdi className={styles.identifier}>{account.account_identifier}</bdi>
+        </p>
+        {account.account_name && <p>باسم: {account.account_name}</p>}
+        {account.payment_url && (
+          <a
+            href={account.payment_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pillButton"
+          >
+            فتح {name} للتحويل
+          </a>
+        )}
+        {account.instructions && <p className="muted">{account.instructions}</p>}
+      </div>
+    </div>
+  );
+}

@@ -136,13 +136,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 ['الاسم', order.customer_name],
                 [
                   'الهاتف',
-                  <a key="phone" href={`tel:${order.customer_phone}`}>
-                    <Ltr>{order.customer_phone}</Ltr>
-                  </a>,
+                  order.customer_phone ? (
+                    <a key="phone" href={`tel:${order.customer_phone}`}>
+                      <Ltr>{order.customer_phone}</Ltr>
+                    </a>
+                  ) : (
+                    'هيتكتب وقت الدفع'
+                  ),
                 ],
                 ['البريد', <Ltr key="email">{order.email}</Ltr>],
                 ['المحافظة', order.shipping_governorate],
-                ['العنوان', order.shipping_address],
+                ['العنوان', order.shipping_address ?? 'هيتكتب وقت الدفع'],
                 ['ملاحظات', order.customer_notes],
               ]}
             />
@@ -193,8 +197,16 @@ function StatusNotice({ order }: { order: OrderDetail }) {
 }
 
 function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payment[] }) {
+  const paid = payments
+    .filter((payment) => payment.status === 'verified')
+    .reduce((sum, payment) => sum + payment.amount_egp, 0);
+  const left = Math.max(0, order.total_egp - paid);
+
   return (
-    <Card title="الدفع">
+    <Card
+      title="الدفع"
+      hint={left > 0 ? `المدفوع ${formatEgp(paid)}، والباقي ${formatEgp(left)}` : 'مدفوع بالكامل'}
+    >
       <div className="stack">
         {payments.map((payment) => {
           const receiptUrl = safeUrl(payment.receipt_url);
@@ -203,9 +215,17 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
               <Details
                 rows={[
                   ['الحالة', <Badge key="status" {...PAYMENT_STATUS[payment.status]} />],
-                  ['المبلغ', formatEgp(payment.amount_egp)],
+                  [
+                    'المبلغ',
+                    `${formatEgp(payment.amount_egp)} (${Math.round((payment.amount_egp / order.total_egp) * 100)}% من الإجمالي)`,
+                  ],
                   ['الطريقة', PAYMENT_METHOD[payment.method]],
-                  ['محوّل من', <Ltr key="sender">{payment.sender_identifier}</Ltr>],
+                  [
+                    'محوّل من',
+                    payment.sender_identifier && (
+                      <Ltr key="sender">{payment.sender_identifier}</Ltr>
+                    ),
+                  ],
                   [
                     'رقم العملية',
                     payment.transaction_reference && (
@@ -224,9 +244,9 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
                   ['ملاحظة', payment.admin_note],
                 ]}
               />
-              {payment.status !== 'rejected' && payment.amount_egp !== order.total_egp && (
+              {payment.status === 'submitted' && payment.amount_egp > left && (
                 <p className="notice" data-tone="danger">
-                  مبلغ الدفع مختلف عن إجمالي الطلب الحالي ({formatEgp(order.total_egp)}).
+                  الدفعة دي أكبر من الباقي على الطلب ({formatEgp(left)}).
                 </p>
               )}
               {payment.status === 'submitted' && (
@@ -249,7 +269,7 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
                       name="intent"
                       value="reject"
                       className="button danger"
-                      data-confirm="رفض الدفع وإعطاء العميل مهلة جديدة؟"
+                      data-confirm="رفض الدفعة؟ العميل هيقدر يبعت بيانات تحويل جديدة."
                     >
                       رفض الدفع
                     </button>

@@ -3,9 +3,7 @@
 import { redirect } from 'next/navigation';
 import { type ActionState, UNEXPECTED_ERROR, text } from '@/lib/action';
 import { transaction } from '@/lib/db';
-import { readPhone } from '@/lib/phone';
 import { getUser } from '@/lib/session';
-import { GOVERNORATES } from './governorates';
 import { openCart } from './sealed-cart';
 
 /** Turns the customer's cart into an order for the admin to review. */
@@ -17,34 +15,22 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
   const opened = typeof sealed === 'string' ? openCart(sealed, user.id) : null;
   if (!opened) return { error: 'الأسعار بقالها فترة. استخرجي السلة تاني عشان تتحدّث.' };
 
-  const name = text(form, 'name', 100);
-  const phone = readPhone(text(form, 'phone', 30));
-  const governorate = text(form, 'governorate', 50);
-  const address = text(form, 'address', 500);
   const notes = text(form, 'notes', 1000);
-  if (!name) return { error: 'اكتبي اسم المستلم.' };
-  if (!phone) return { error: 'اكتبي رقم موبايل مصري صحيح، زي 01012345678.' };
-  if (!GOVERNORATES.includes(governorate)) return { error: 'اختاري المحافظة.' };
-  if (!address) return { error: 'اكتبي عنوان التوصيل بالتفصيل.' };
-
   const { cart, orderId } = opened;
   try {
     await transaction(async (client) => {
       const { rowCount } = await client.query(
         `INSERT INTO orders
-           (id, user_id, customer_name, customer_phone, shipping_governorate, shipping_address,
-            customer_notes, source_input, source_url, cart_share_code, cart_group_id,
+           (id, user_id, customer_name, customer_notes, source_input, source_url,
+            cart_share_code, cart_group_id,
             sar_to_egp_rate, profit_margin_percent, service_fee_percent,
             items_subtotal_egp, service_fee_egp, shipping_fee_egp)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (id) DO NOTHING`,
         [
           orderId,
           user.id,
-          name,
-          phone,
-          governorate,
-          address,
+          user.full_name,
           notes || null,
           cart.link,
           cart.sourceUrl,
@@ -91,11 +77,6 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
         `INSERT INTO order_events (order_id, event_type, to_status, actor_type, actor_user_id)
          VALUES ($1, 'order_created', 'pending_review', 'customer', $2)`,
         [orderId, user.id],
-      );
-      // Remembered so the next order's form is already filled in.
-      await client.query(
-        'UPDATE users SET phone = $2, governorate = $3, address = $4 WHERE id = $1',
-        [user.id, phone, governorate, address],
       );
     });
   } catch (error) {

@@ -51,9 +51,13 @@ export default async function OrdersPage() {
 }
 
 function OrderCard({ order }: { order: OrderRow }) {
+  const isPayable = order.status === 'awaiting_payment';
   return (
     <li>
-      <Link href={`/orders/${order.id}`} className={`${styles.card} ${styles.order}`}>
+      <Link
+        href={isPayable ? `/orders/${order.id}/pay` : `/orders/${order.id}`}
+        className={`${styles.card} ${styles.order}`}
+      >
         <span className={styles.row}>
           <strong dir="ltr">{order.order_number}</strong>
           <StatusBadge status={order.status} />
@@ -70,6 +74,7 @@ function OrderCard({ order }: { order: OrderRow }) {
             <span className="muted">{formatDate(order.created_at)}</span>
           </span>
         </span>
+        {isPayable && <span className="primaryButton">ادفعي دلوقتي</span>}
       </Link>
     </li>
   );

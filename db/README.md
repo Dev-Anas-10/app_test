@@ -19,7 +19,9 @@ PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
 
 `pending_review` → `awaiting_payment` → `payment_under_review` → `paid` → `purchasing` → `shipped` → `delivered`
 
-An order can also end as `rejected` or `cancelled`. A rejected payment returns the order to `awaiting_payment`.
+An order can also end as `rejected` or `cancelled`. A rejected first payment returns the order to `awaiting_payment`.
+
+A customer can pay half first. The order still becomes `paid` when that is confirmed, and the rest is a second row in `payments`. What is left to pay is always `total_egp` minus the verified payments.
 
 ## Conventions
 

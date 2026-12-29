@@ -14,6 +14,11 @@ export const ORDER_TABS = {
   closed: { label: 'مرفوض وملغي', statuses: ['rejected', 'cancelled'] },
 } as const satisfies Record<string, { label: string; statuses: readonly OrderStatus[] | null }>;
 
+/** True for orders `o` with a payment that an admin has not checked yet. */
+export const HAS_PAYMENT_TO_REVIEW = `EXISTS (
+  SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'submitted'
+)`;
+
 export type OrderTab = keyof typeof ORDER_TABS;
 
 export interface OrderFilters {
@@ -81,7 +86,9 @@ export function buildOrderWhere(filters: OrderFilters): { where: string; values:
   const add = (value: unknown) => `$${values.push(value)}`;
 
   const { statuses } = ORDER_TABS[filters.tab];
-  if (statuses) conditions.push(`o.status = ANY(${add([...statuses])}::order_status[])`);
+  // The second half of a payment arrives after the order has moved on.
+  if (filters.tab === 'payment') conditions.push(HAS_PAYMENT_TO_REVIEW);
+  else if (statuses) conditions.push(`o.status = ANY(${add([...statuses])}::order_status[])`);
 
   const { from, to } = resolveRange(filters.range, filters.from, filters.to);
   if (from) {

@@ -169,6 +169,8 @@
 }
 
 .totals dd {
+  flex-shrink: 0;
+  max-width: 60%;
   text-align: end;
   overflow-wrap: anywhere;
 }

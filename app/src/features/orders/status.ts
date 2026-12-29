@@ -23,7 +23,7 @@ export const ORDER_STATUS: Record<
   },
   awaiting_payment: {
     label: 'اتوافق عليه',
-    description: 'طلبك جاهز للدفع. تواصلي معانا من زرار الدعم واذكري رقم الطلب.',
+    description: 'المشرف وافق على طلبك، وفاضل الدفع.',
     group: 'approved',
   },
   payment_under_review: {
@@ -32,8 +32,8 @@ export const ORDER_STATUS: Record<
     group: 'approved',
   },
   paid: {
-    label: 'اتدفع',
-    description: 'استلمنا المبلغ، وهنشتري منتجاتك من شي إن.',
+    label: 'الدفع اتأكد',
+    description: 'الدفع اتأكد، وهنشتري منتجاتك من شي إن.',
     group: 'approved',
   },
   purchasing: {

@@ -189,7 +189,10 @@ export async function reviewOrder(
   return result;
 }
 
-/** Confirms or rejects the payment that is waiting for review. */
+/**
+ * Confirms or rejects the payment that is waiting for review. The first payment
+ * moves the order on. A later one, for the rest of the amount, does not.
+ */
 export async function reviewPayment(
   orderId: string,
   paymentId: string,
@@ -202,7 +205,8 @@ export async function reviewPayment(
     transaction(async (client) => {
       const verified = form.get('intent') === 'verify';
       const order = await lockOrder(client, orderId);
-      if (order.status !== 'payment_under_review') {
+      const isFirstPayment = order.status === 'payment_under_review';
+      if (!isFirstPayment && !isPaid(order.status)) {
         throw new UserError('الدفع ده مش بانتظار المراجعة. حدّث الصفحة.');
       }
 
@@ -217,12 +221,12 @@ export async function reviewPayment(
       );
       if (!rowCount) throw new UserError('الدفع ده اتراجع بالفعل. حدّث الصفحة.');
 
-      if (verified) {
+      if (isFirstPayment && verified) {
         await client.query(
           `UPDATE orders SET status = 'paid', payment_due_at = NULL WHERE id = $1`,
           [orderId],
         );
-      } else {
+      } else if (isFirstPayment) {
         // The customer gets a full new payment window to try again.
         await client.query(
           `UPDATE orders
@@ -239,7 +243,7 @@ export async function reviewPayment(
         adminId: admin.id,
         type: verified ? 'payment_verified' : 'payment_rejected',
         from: order.status,
-        to: verified ? 'paid' : 'awaiting_payment',
+        to: !isFirstPayment ? order.status : verified ? 'paid' : 'awaiting_payment',
         note,
       });
       return verified ? 'تم تأكيد الدفع.' : 'تم رفض الدفع، والعميل يقدر يحاول تاني.';

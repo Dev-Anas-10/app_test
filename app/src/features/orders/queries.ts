@@ -1,5 +1,6 @@
 import 'server-only';
 import { query } from '@/lib/db';
+import type { PaymentMethod } from '@/features/payments/queries';
 import type { OrderStatus, SHIPMENT_STATUS } from './status';
 
 export interface OrderRow {
@@ -49,7 +50,16 @@ export interface OrderDetail {
   delivery_note: string | null;
   estimated_delivery: string | null;
   shipment_status: keyof typeof SHIPMENT_STATUS | null;
-  payment_note: string | null;
+}
+
+export interface OrderPayment {
+  id: string;
+  method: PaymentMethod;
+  status: 'submitted' | 'verified' | 'rejected';
+  amount_egp: number;
+  transaction_reference: string | null;
+  admin_note: string | null;
+  submitted_at: Date;
 }
 
 export interface OrderItem {
@@ -70,17 +80,14 @@ export interface OrderItem {
 export async function getOrder(
   orderId: string,
   userId: string,
-): Promise<{ order: OrderDetail; items: OrderItem[] } | null> {
+): Promise<{ order: OrderDetail; items: OrderItem[]; payments: OrderPayment[] } | null> {
   const [order] = await query<OrderDetail>(
     `SELECT o.id, o.order_number, o.status, o.created_at, o.items_subtotal_egp,
             o.service_fee_percent, o.service_fee_egp, o.shipping_fee_egp, o.total_egp,
             o.admin_comment, o.rejection_reason, o.cancellation_reason,
             o.delivery_carrier, o.delivery_tracking_number, o.delivery_tracking_url,
             o.delivery_note, o.estimated_delivery_date::text AS estimated_delivery,
-            s.status AS shipment_status,
-            (SELECT p.admin_note FROM payments p
-             WHERE p.order_id = o.id AND p.status = 'rejected' AND o.status = 'awaiting_payment'
-             ORDER BY p.submitted_at DESC LIMIT 1) AS payment_note
+            s.status AS shipment_status
      FROM orders o
      LEFT JOIN shipments s ON s.id = o.shipment_id
      WHERE o.id::text = $1 AND o.user_id = $2`,
@@ -88,13 +95,22 @@ export async function getOrder(
   );
   if (!order) return null;
 
-  const items = await query<OrderItem>(
-    `SELECT id, status, name, image_url, product_url, color, size, quantity,
-            unit_price_egp, line_total_egp, admin_comment
-     FROM order_items
-     WHERE order_id = $1
-     ORDER BY position`,
-    [order.id],
-  );
-  return { order, items };
+  const [items, payments] = await Promise.all([
+    query<OrderItem>(
+      `SELECT id, status, name, image_url, product_url, color, size, quantity,
+              unit_price_egp, line_total_egp, admin_comment
+       FROM order_items
+       WHERE order_id = $1
+       ORDER BY position`,
+      [order.id],
+    ),
+    query<OrderPayment>(
+      `SELECT id, method, status, amount_egp, transaction_reference, admin_note, submitted_at
+       FROM payments
+       WHERE order_id = $1
+       ORDER BY submitted_at`,
+      [order.id],
+    ),
+  ]);
+  return { order, items, payments };
 }

@@ -43,9 +43,9 @@ export default async function AnalyticsPage({
 
       <dl className="stats">
         <Stat
-          label="المبيعات المدفوعة"
-          value={formatEgp(data.paid_total)}
-          hint={`${formatEgp(data.open_total)} في طلبات لم تُدفع بعد`}
+          label="المبلغ المحصّل"
+          value={formatEgp(data.collected)}
+          hint={`باقي ${formatEgp(Math.max(0, data.paid_total - data.collected))} على طلبات مدفوع جزء منها، و${formatEgp(data.open_total)} في طلبات لم تُدفع`}
         />
         <Stat
           label="الربح التقديري"
