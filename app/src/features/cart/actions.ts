@@ -8,7 +8,7 @@ import { openCart } from './sealed-cart';
 import { MAX_QUANTITY, calculateTotals } from './totals';
 
 /** Orders one customer may have waiting for review or payment at the same time. */
-const MAX_OPEN_ORDERS = 3;
+const MAX_OPEN_ORDERS = 1;
 
 class TooManyOrders extends Error {}
 
@@ -111,7 +111,8 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
   } catch (error) {
     if (error instanceof TooManyOrders) {
       return {
-        error: `عندك ${MAX_OPEN_ORDERS} طلبات لسه ما اتأكدش دفعها، وده أقصى عدد. كمّلي واحد منهم الأول، أو كلّمينا من زرار الدعم لو عايزة تلغي طلب.`,
+        error:
+          'عندك طلب لسه ما اتأكدش دفعه. كمّليه الأول من صفحة طلباتي، أو كلّمينا من زرار الدعم لو عايزة تلغيه.',
       };
     }
     console.error('Sending the order failed:', error);
