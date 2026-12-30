@@ -40,11 +40,11 @@ export async function Hero() {
           </div>
         )}
 
-        <nav aria-label="أقسام الصفحة">
+        <nav aria-label="معلومات عن الطلب">
           <ul className={styles.links}>
             {navLinks.map((link) => (
               <li key={link.href}>
-                <a href={link.href}>{link.label}</a>
+                <Link href={link.href}>{link.label}</Link>
               </li>
             ))}
           </ul>
