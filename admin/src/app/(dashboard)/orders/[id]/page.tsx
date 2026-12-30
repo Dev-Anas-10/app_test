@@ -210,7 +210,7 @@ function StatusNotice({ order }: { order: OrderDetail }) {
     return (
       <p className="notice" data-tone={expired ? 'danger' : undefined}>
         {expired
-          ? `مهلة الدفع انتهت ${formatDateTime(order.payment_due_at)}. لفتح مهلة جديدة، ارفض الطلب ثم اعتمده تاني بعد مراجعة الأسعار.`
+          ? `مهلة الدفع انتهت ${formatDateTime(order.payment_due_at)}. لفتح مهلة جديدة، ارفض الطلب ثم اعتمده تاني بعد مراجعة الأسعار. الطلب بيتحذف لوحده بعد 24 ساعة من انتهاء المهلة، إلا لو متسجل عليه تحويل.`
           : `العميل يقدر يدفع ${formatEgp(order.total_egp)} حتى ${formatDateTime(order.payment_due_at)}.`}
       </p>
     );
