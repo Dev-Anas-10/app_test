@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { Badge, Field, Ltr, PageHeader } from '@/components/ui';
 import { AutoRefresh } from '@/features/orders/AutoRefresh';
@@ -45,6 +46,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     return { key: key as OrderTab, label: tab.label, count: key === 'payment' ? payments : count };
   });
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // The last page empties when its orders move to another tab.
+  if (filters.page > lastPage) redirect(ordersHref(filters, { page: lastPage }));
 
   return (
     <>

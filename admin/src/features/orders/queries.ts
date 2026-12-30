@@ -17,7 +17,7 @@ import {
   buildOrderWhere,
 } from './filters';
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 10;
 
 const ORDER_JOINS = `
   FROM orders o
