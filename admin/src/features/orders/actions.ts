@@ -15,6 +15,7 @@ import {
 } from '@/lib/form';
 import { ITEM_STATUS, type OrderStatus, isKeyOf, isPaid } from '@/lib/labels';
 import { recordOrderEvent } from './events';
+import { MAX_REJECTED_PAYMENTS } from './payment-limit';
 import { calculateTotals } from './totals';
 
 interface LockedOrder {
@@ -44,6 +45,9 @@ async function lockOrder(client: PoolClient, orderId: string): Promise<LockedOrd
 
 const NOT_APPROVED: OrderStatus[] = ['pending_review', 'rejected', 'cancelled'];
 const CAN_REJECT: OrderStatus[] = ['pending_review', 'awaiting_payment'];
+/** Shown to the customer. */
+const PAYMENTS_REJECTED_REASON =
+  'الطلب اتقفل لأن الدفع ما اتأكدش أكتر من مرة. لو كنتي حوّلتي فعلًا، كلّمينا من زرار الدعم ومعاكي صورة التحويل.';
 
 /** Saves the item review and, depending on the button, approves or rejects the order. */
 export async function reviewOrder(
@@ -199,6 +203,7 @@ export async function reviewOrder(
 /**
  * Confirms or rejects the payment that is waiting for review. The first payment
  * moves the order on. A later one, for the rest of the amount, does not.
+ * Rejecting the first payment too many times closes the order, to stop fake ones.
  */
 export async function reviewPayment(
   orderId: string,
@@ -217,9 +222,19 @@ export async function reviewPayment(
         throw new UserError('الدفع ده مش بانتظار المراجعة. حدّث الصفحة.');
       }
 
-      const note =
-        optionalText(form, 'note') ??
-        (verified ? null : 'بيانات التحويل غير مطابقة أو لم تصل. راجع البيانات وأرسلها مرة أخرى.');
+      let closesOrder = false;
+      if (isFirstPayment && !verified) {
+        const { rows } = await client.query<{ rejected: number }>(
+          `SELECT count(*)::int AS rejected FROM payments WHERE order_id = $1 AND status = 'rejected'`,
+          [orderId],
+        );
+        closesOrder = rows[0].rejected + 1 >= MAX_REJECTED_PAYMENTS;
+      }
+
+      const defaultNote = closesOrder
+        ? 'بيانات التحويل غير مطابقة أو لم تصل.'
+        : 'بيانات التحويل غير مطابقة أو لم تصل. راجع البيانات وأرسلها مرة أخرى.';
+      const note = optionalText(form, 'note') ?? (verified ? null : defaultNote);
       const { rowCount } = await client.query(
         `UPDATE payments
          SET status = $3, admin_note = $4, reviewed_by = $5, reviewed_at = now()
@@ -234,6 +249,19 @@ export async function reviewPayment(
           [orderId],
         );
         await addTracking(client, orderId, admin.id, 'تم تأكيد الدفع، وطلبك دخل التنفيذ.');
+      } else if (closesOrder) {
+        await client.query(
+          `UPDATE orders
+           SET status = 'rejected',
+               rejection_reason = $3,
+               payment_plan = NULL,
+               payment_fee_egp = 0,
+               payment_due_at = NULL,
+               reviewed_by = $2,
+               reviewed_at = now()
+           WHERE id = $1`,
+          [orderId, admin.id, PAYMENTS_REJECTED_REASON],
+        );
       } else if (isFirstPayment) {
         // The customer gets a full new payment window to try again.
         await client.query(
@@ -253,10 +281,19 @@ export async function reviewPayment(
         adminId: admin.id,
         type: verified ? 'payment_verified' : 'payment_rejected',
         from: order.status,
-        to: !isFirstPayment ? order.status : verified ? 'paid' : 'awaiting_payment',
+        to: !isFirstPayment
+          ? order.status
+          : verified
+            ? 'paid'
+            : closesOrder
+              ? 'rejected'
+              : 'awaiting_payment',
         note,
       });
-      return verified ? 'تم تأكيد الدفع.' : 'تم رفض الدفع، والعميل يقدر يحاول تاني.';
+      if (verified) return 'تم تأكيد الدفع.';
+      return closesOrder
+        ? 'تم رفض الدفع وقفل الطلب، لأن دي مش أول دفعة تترفض.'
+        : 'تم رفض الدفع، والعميل يقدر يحاول مرة واحدة كمان.';
     }),
   );
 

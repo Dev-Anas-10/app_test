@@ -14,6 +14,7 @@ import {
 } from '@/features/orders/actions';
 import { cartAppLink } from '@/features/orders/app-link';
 import { type SearchParams, ordersHref, parseOrderFilters } from '@/features/orders/filters';
+import { MAX_REJECTED_PAYMENTS } from '@/features/orders/payment-limit';
 import {
   type OrderDetail,
   type OrderEvent,
@@ -239,6 +240,9 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
     .filter((payment) => payment.status === 'verified')
     .reduce((sum, payment) => sum + payment.amount_egp, 0);
   const left = Math.max(0, order.total_egp - paid);
+  const rejected = payments.filter((payment) => payment.status === 'rejected').length;
+  const rejectingCloses =
+    order.status === 'payment_under_review' && rejected + 1 >= MAX_REJECTED_PAYMENTS;
 
   return (
     <Card
@@ -311,7 +315,11 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
                       name="intent"
                       value="reject"
                       className="button danger"
-                      data-confirm="رفض الدفعة؟ العميل هيقدر يبعت بيانات تحويل جديدة."
+                      data-confirm={
+                        rejectingCloses
+                          ? 'رفض الدفعة؟ فيه دفعة اترفضت قبل كده، فالطلب هيتقفل. تقدر تعتمده تاني لو احتجت.'
+                          : 'رفض الدفعة؟ العميل هيقدر يبعت بيانات تحويل مرة واحدة كمان.'
+                      }
                     >
                       رفض الدفع
                     </button>

@@ -7,6 +7,11 @@ import { getUser } from '@/lib/session';
 import { openCart } from './sealed-cart';
 import { MAX_QUANTITY, calculateTotals } from './totals';
 
+/** Orders one customer may have waiting for review or payment at the same time. */
+const MAX_OPEN_ORDERS = 3;
+
+class TooManyOrders extends Error {}
+
 /** Turns the customer's cart into an order for the admin to review. */
 export async function sendOrder(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await getUser();
@@ -31,6 +36,8 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
 
   try {
     await transaction(async (client) => {
+      // Locked first, so orders sent at the same moment are counted one by one.
+      await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [user.id]);
       const { rowCount } = await client.query(
         `INSERT INTO orders
            (id, user_id, customer_name, customer_notes, source_input, source_url,
@@ -58,6 +65,16 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
       );
       // This cart was already sent, for example by pressing the button twice.
       if (!rowCount) return;
+
+      // The new order is counted too. Expired ones are not, as nothing can be done with them.
+      const { rows } = await client.query<{ open: number }>(
+        `SELECT count(*)::int AS open FROM orders
+         WHERE user_id = $1
+           AND (status IN ('pending_review', 'payment_under_review')
+                OR (status = 'awaiting_payment' AND payment_due_at >= now()))`,
+        [user.id],
+      );
+      if (rows[0].open > MAX_OPEN_ORDERS) throw new TooManyOrders();
 
       for (const [index, item] of cart.items.entries()) {
         await client.query(
@@ -92,6 +109,11 @@ export async function sendOrder(_state: ActionState, form: FormData): Promise<Ac
       );
     });
   } catch (error) {
+    if (error instanceof TooManyOrders) {
+      return {
+        error: `عندك ${MAX_OPEN_ORDERS} طلبات لسه ما اتأكدش دفعها، وده أقصى عدد. كمّلي واحد منهم الأول، أو كلّمينا من زرار الدعم لو عايزة تلغي طلب.`,
+      };
+    }
     console.error('Sending the order failed:', error);
     return { error: UNEXPECTED_ERROR };
   }

@@ -101,6 +101,8 @@ function PaymentCard({ order, payments }: { order: OrderDetail; payments: OrderP
       {latest?.status === 'rejected' && (
         <p className={styles.note}>
           آخر دفعة ما اتأكدتش. {latest.admin_note}
+          {order.status === 'awaiting_payment' &&
+            ' فاضل لك محاولة واحدة، فراجعي رقم العملية كويس قبل ما تبعتيه.'}
         </p>
       )}
     </section>
