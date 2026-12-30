@@ -11,6 +11,7 @@ import {
   reviewPayment,
   updateTracking,
 } from '@/features/orders/actions';
+import { cartAppLink } from '@/features/orders/app-link';
 import {
   type OrderDetail,
   type OrderEvent,
@@ -51,9 +52,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const canReject = ['pending_review', 'awaiting_payment', 'payment_expired'].includes(order.status);
   const readOnly = order.status === 'delivered';
   const sourceUrl = safeUrl(order.source_url);
-  const appUrl = /^https?:\/\/onelink\.shein\.com\//i.test(order.source_input)
-    ? order.source_input
-    : null;
+  const appUrl = cartAppLink(order.source_input, order.source_url);
 
   return (
     <>
@@ -72,7 +71,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </a>
         )}
         {appUrl && (
-          <a className="button" href={appUrl} target="_blank" rel="noopener noreferrer">
+          <a
+            className="button"
+            href={appUrl}
+            // An app address in a new tab would leave an empty tab behind.
+            target={appUrl.startsWith('http') ? '_blank' : undefined}
+            rel="noopener noreferrer"
+          >
             فتح السلة في شي إن موبايل
           </a>
         )}
