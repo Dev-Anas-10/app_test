@@ -37,10 +37,7 @@ export const SHIPMENT_STATUS = {
   preparing: { label: 'قيد التجهيز والتجميع', tone: 'warning' },
   purchased: { label: 'تم الشراء من شي إن', tone: 'info' },
   in_transit: { label: 'في الشحن الدولي لمصر', tone: 'info' },
-  customs: { label: 'في التخليص الجمركي', tone: 'accent' },
-  arrived_local: { label: 'وصلت المخزن بمصر', tone: 'success' },
-  out_for_delivery: { label: 'جاري التوزيع الداخلي', tone: 'success' },
-  completed: { label: 'مكتملة', tone: 'neutral' },
+  arrived_local: { label: 'وصلت مصر', tone: 'success' },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
 export type ShipmentStatus = keyof typeof SHIPMENT_STATUS;

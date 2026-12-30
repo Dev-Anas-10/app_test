@@ -480,12 +480,6 @@ tbody tr:hover {
   object-fit: cover;
 }
 
-.meter {
-  display: grid;
-  gap: 4px;
-  font-size: 0.875rem;
-}
-
 progress {
   width: 100%;
   height: 8px;

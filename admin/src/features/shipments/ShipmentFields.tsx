@@ -31,21 +31,6 @@ export function ShipmentFields({ shipment }: { shipment: Shipment }) {
           defaultValue={shipment.actual_arrival_date ?? ''}
         />
       </Field>
-      <Field label="أقصى عدد قطع">
-        <input name="maxItems" type="number" min={1} required defaultValue={shipment.max_items} />
-      </Field>
-      <Field label="أقصى عدد طلبات">
-        <input name="maxOrders" type="number" min={1} required defaultValue={shipment.max_orders} />
-      </Field>
-      <Field label="شركة الشحن">
-        <input name="carrier" defaultValue={shipment.carrier ?? ''} placeholder="Aramex، SMSA، DHL" />
-      </Field>
-      <Field label="رقم التتبع الدولي">
-        <input name="trackingNumber" dir="ltr" defaultValue={shipment.tracking_number ?? ''} />
-      </Field>
-      <Field label="رابط التتبع">
-        <input name="trackingUrl" type="url" dir="ltr" defaultValue={shipment.tracking_url ?? ''} />
-      </Field>
       <div className="wide">
         <Field label="ملاحظات للإدارة فقط">
           <textarea name="notes" defaultValue={shipment.admin_notes ?? ''} />

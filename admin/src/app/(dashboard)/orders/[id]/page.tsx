@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
 import { Badge, Card, Details, Field, Ltr, PageHeader } from '@/components/ui';
 import { ReviewItems } from '@/features/orders/ReviewItems';
+import { TrackingFields } from '@/features/orders/TrackingFields';
 import {
   collectRest,
   deleteTrackingUpdate,
@@ -12,11 +13,13 @@ import {
   updateTracking,
 } from '@/features/orders/actions';
 import { cartAppLink } from '@/features/orders/app-link';
+import { type SearchParams, ordersHref, parseOrderFilters } from '@/features/orders/filters';
 import {
   type OrderDetail,
   type OrderEvent,
   type Payment,
   type TrackingUpdate,
+  getNextOrderId,
   getOrder,
 } from '@/features/orders/queries';
 import { assignOrders } from '@/features/shipments/actions';
@@ -29,7 +32,6 @@ import {
   ACTOR,
   ORDER_EVENT,
   ORDER_STATUS,
-  PAID_STATUSES,
   PAYMENT_METHOD,
   PAYMENT_PLAN,
   PAYMENT_STATUS,
@@ -38,11 +40,19 @@ import {
 
 export const metadata: Metadata = { title: 'مراجعة الطلب' };
 
-export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+interface OrderPageProps {
+  params: Promise<{ id: string }>;
+  /** The filters of the list the order was opened from. */
+  searchParams: Promise<SearchParams>;
+}
+
+export default async function OrderPage({ params, searchParams }: OrderPageProps) {
   await requireAdmin();
   const { id } = await params;
-  const [detail, shipments] = await Promise.all([
+  const filters = { ...parseOrderFilters(await searchParams), page: 1 };
+  const [detail, nextId, shipments] = await Promise.all([
     isUuid(id) ? getOrder(id) : null,
+    isUuid(id) ? getNextOrderId(id, filters) : null,
     listShipmentOptions(),
   ]);
   if (!detail) notFound();
@@ -84,6 +94,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <Link className="button" href="/orders">
           كل الطلبات
         </Link>
+        {nextId && (
+          <Link className="button" href={ordersHref(filters, {}, `/orders/${nextId}`)}>
+            التالي
+          </Link>
+        )}
       </PageHeader>
 
       <StatusNotice order={order} />
@@ -322,15 +337,6 @@ function PaymentsCard({ order, payments }: { order: OrderDetail; payments: Payme
   );
 }
 
-const TRACKING_SUGGESTIONS = [
-  'تم طلب المنتجات من شي إن',
-  'الطلب خرج من مخزن شي إن',
-  'الطلب وصل مصر',
-  'الطلب في التخليص الجمركي',
-  'الطلب وصل مخزننا في القاهرة',
-  'الطلب خرج مع المندوب للتوصيل',
-];
-
 /** The stage, the message and the delivery details are saved together. */
 function TrackingCard({ order, updates }: { order: OrderDetail; updates: TrackingUpdate[] }) {
   return (
@@ -340,29 +346,7 @@ function TrackingCard({ order, updates }: { order: OrderDetail; updates: Trackin
           <input type="hidden" name="version" value={order.version} />
           {/* The key loads fresh values after each save, and empties the message. */}
           <div key={order.version} className="stack">
-            <Field label="المرحلة">
-              <select name="status" defaultValue={order.status}>
-                {PAID_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {ORDER_STATUS[status].label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="رسالة للعميل (اختياري)">
-              <input
-                name="message"
-                list="tracking-suggestions"
-                autoComplete="off"
-                maxLength={300}
-                placeholder="مثال: الطلب وصل مخزننا في القاهرة"
-              />
-            </Field>
-            <datalist id="tracking-suggestions">
-              {TRACKING_SUGGESTIONS.map((suggestion) => (
-                <option key={suggestion} value={suggestion} />
-              ))}
-            </datalist>
+            <TrackingFields status={order.status} />
             <Field label="تاريخ التوصيل المتوقع">
               <input
                 name="estimatedDate"
@@ -428,9 +412,6 @@ function TrackingCard({ order, updates }: { order: OrderDetail; updates: Trackin
 }
 
 function ShipmentCard({ order, shipments }: { order: OrderDetail; shipments: ShipmentOption[] }) {
-  const options = shipments.filter(
-    (shipment) => shipment.is_open || shipment.id === order.shipment_id,
-  );
   return (
     <Card title="الشحنة الدولية">
       <ActionForm action={assignOrders} className="stack">
@@ -438,7 +419,7 @@ function ShipmentCard({ order, shipments }: { order: OrderDetail; shipments: Shi
         <Field label="الشحنة">
           <select name="targetShipment" defaultValue={order.shipment_id ?? 'none'}>
             <option value="none">بدون شحنة</option>
-            {options.map((shipment) => (
+            {shipments.map((shipment) => (
               <option key={shipment.id} value={shipment.id}>
                 {shipment.name}
               </option>

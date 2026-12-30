@@ -20,8 +20,6 @@ export async function GET(
     [
       'الشحنة',
       'حالة الشحنة',
-      'شركة الشحن',
-      'رقم التتبع الدولي',
       'تاريخ الوصول المتوقع',
       'رقم الطلب',
       'حالة الطلب',
@@ -41,8 +39,6 @@ export async function GET(
     orders.map((order) => [
       shipment.name,
       SHIPMENT_STATUS[shipment.status].label,
-      shipment.carrier,
-      shipment.tracking_number,
       shipment.estimated_arrival_date,
       order.order_number,
       ORDER_STATUS[order.status].label,

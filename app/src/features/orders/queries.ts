@@ -2,7 +2,7 @@ import 'server-only';
 import { query } from '@/lib/db';
 import type { PaymentPlan } from '@/features/payments/amounts';
 import type { PaymentMethod } from '@/features/payments/queries';
-import type { OrderStatus, SHIPMENT_STATUS } from './status';
+import type { OrderStatus } from './status';
 
 /** The status the customer sees, and the time left to pay an approved order `o`. */
 const STATUS_COLUMNS = `
@@ -62,7 +62,6 @@ export interface OrderDetail {
   delivery_tracking_url: string | null;
   delivery_note: string | null;
   estimated_delivery: string | null;
-  shipment_status: keyof typeof SHIPMENT_STATUS | null;
 }
 
 export interface OrderPayment {
@@ -105,10 +104,8 @@ export async function getOrder(orderId: string, userId: string) {
             o.total_egp,
             o.payment_plan, o.admin_comment, o.rejection_reason, o.cancellation_reason,
             o.delivery_carrier, o.delivery_tracking_number, o.delivery_tracking_url,
-            o.delivery_note, o.estimated_delivery_date::text AS estimated_delivery,
-            s.status AS shipment_status
+            o.delivery_note, o.estimated_delivery_date::text AS estimated_delivery
      FROM orders o
-     LEFT JOIN shipments s ON s.id = o.shipment_id
      WHERE o.id::text = $1 AND o.user_id = $2`,
     [orderId, userId],
   );

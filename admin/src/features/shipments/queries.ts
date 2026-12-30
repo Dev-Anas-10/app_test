@@ -8,11 +8,6 @@ export interface Shipment {
   shipment_number: string;
   name: string;
   status: ShipmentStatus;
-  max_items: number;
-  max_orders: number;
-  carrier: string | null;
-  tracking_number: string | null;
-  tracking_url: string | null;
   estimated_arrival_date: string | null;
   actual_arrival_date: string | null;
   admin_notes: string | null;
@@ -23,9 +18,8 @@ export interface Shipment {
 }
 
 const SELECT_SHIPMENT = `
-  SELECT s.id, s.shipment_number, s.name, s.status, s.max_items, s.max_orders, s.carrier,
-         s.tracking_number, s.tracking_url, s.estimated_arrival_date, s.actual_arrival_date,
-         s.admin_notes, s.created_at,
+  SELECT s.id, s.shipment_number, s.name, s.status, s.estimated_arrival_date,
+         s.actual_arrival_date, s.admin_notes, s.created_at,
          content.orders, content.pieces, content.value_egp
   FROM shipments s
   CROSS JOIN LATERAL (
@@ -48,7 +42,6 @@ export async function listShipments(
      WHERE ($1::shipment_status IS NULL OR s.status = $1::shipment_status)
        AND ($2::text IS NULL
             OR s.name ILIKE $2 OR s.shipment_number ILIKE $2
-            OR s.carrier ILIKE $2 OR s.tracking_number ILIKE $2
             OR EXISTS (
               SELECT 1 FROM orders o
               WHERE o.shipment_id = s.id
@@ -67,13 +60,10 @@ export async function getShipment(id: string): Promise<Shipment | null> {
 export interface ShipmentOption {
   id: string;
   name: string;
-  is_open: boolean;
 }
 
 export async function listShipmentOptions(): Promise<ShipmentOption[]> {
-  return query<ShipmentOption>(
-    `SELECT id, name, status <> 'completed' AS is_open FROM shipments ORDER BY created_at DESC`,
-  );
+  return query<ShipmentOption>('SELECT id, name FROM shipments ORDER BY created_at DESC');
 }
 
 export interface ShipmentOrder {

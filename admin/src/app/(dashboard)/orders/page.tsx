@@ -130,13 +130,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <SelectionBar>
           <select name="targetShipment" defaultValue="" aria-label="الشحنة" style={{ width: 'auto' }}>
             <option value="">اختار شحنة…</option>
-            {shipments
-              .filter((shipment) => shipment.is_open)
-              .map((shipment) => (
-                <option key={shipment.id} value={shipment.id}>
-                  {shipment.name}
-                </option>
-              ))}
+            {shipments.map((shipment) => (
+              <option key={shipment.id} value={shipment.id}>
+                {shipment.name}
+              </option>
+            ))}
             <option value="none">إزالة من الشحنة</option>
           </select>
           <button type="submit" className="button">
@@ -176,7 +174,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       />
                     </td>
                     <td className="number">
-                      <Link href={`/orders/${order.id}`} className="strong">
+                      <Link
+                        href={ordersHref(filters, { page: 1 }, `/orders/${order.id}`)}
+                        className="strong"
+                      >
                         <Ltr>{order.order_number}</Ltr>
                       </Link>
                       <div className="muted small">{formatDateTime(order.created_at)}</div>

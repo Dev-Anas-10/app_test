@@ -4,7 +4,7 @@ import { PaymentCountdown } from '@/components/PaymentCountdown';
 import { formatDate, formatDateTime } from '@/lib/format';
 import styles from './OrderTracking.module.css';
 import type { OrderDetail, TrackingUpdate } from './queries';
-import { ORDER_STATUS, ORDER_STEPS, SHIPMENT_STATUS } from './status';
+import { ORDER_STATUS, ORDER_STEPS } from './status';
 
 interface OrderTrackingProps {
   order: OrderDetail;
@@ -122,7 +122,6 @@ function deliveryFacts(order: OrderDetail): [string, ReactNode][] {
       'التوصيل المتوقع',
       order.estimated_delivery && formatDate(new Date(`${order.estimated_delivery}T12:00:00Z`)),
     ],
-    ['الشحنة الدولية', order.shipment_status && SHIPMENT_STATUS[order.shipment_status]],
     ['شركة التوصيل', order.delivery_carrier],
     [
       'رقم البوليصة',

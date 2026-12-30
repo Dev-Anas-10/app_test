@@ -91,14 +91,3 @@ export function Details({ rows }: { rows: [label: string, value: ReactNode][] })
 export function Ltr({ children }: { children: ReactNode }) {
   return <bdi dir="ltr">{children}</bdi>;
 }
-
-export function Meter({ label, value, max }: { label: string; value: number; max: number }) {
-  return (
-    <div className="meter">
-      <span>
-        {label}: {value} من {max}
-      </span>
-      <progress value={Math.min(value, max)} max={max} aria-label={label} />
-    </div>
-  );
-}

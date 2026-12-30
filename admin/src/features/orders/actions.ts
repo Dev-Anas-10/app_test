@@ -264,6 +264,14 @@ export async function reviewPayment(
   return result;
 }
 
+function trackingMessage(form: FormData): string | null {
+  const message = optionalText(form, 'message');
+  if (message && message.length > 300) {
+    throw new UserError('التحديث طويل. خليه أقل من 300 حرف.');
+  }
+  return message;
+}
+
 async function addTracking(
   client: PoolClient,
   orderId: string,
@@ -346,10 +354,7 @@ export async function updateTracking(
       const status = form.get('status') as OrderStatus;
       if (!isPaid(status)) throw new UserError('اختار مرحلة صحيحة.');
 
-      const message = optionalText(form, 'message');
-      if (message && message.length > 300) {
-        throw new UserError('التحديث طويل. خليه أقل من 300 حرف.');
-      }
+      const message = trackingMessage(form);
 
       const order = await lockOrder(client, orderId);
       if (!isPaid(order.status)) throw new UserError('لازم الدفع يتأكد الأول.');
@@ -389,6 +394,53 @@ export async function updateTracking(
         });
       }
       return 'تم الحفظ، والعميل شايف التحديث.';
+    }),
+  );
+
+  revalidatePath('/', 'layout');
+  return result;
+}
+
+/** Sets the stage of every order in a shipment, sends them all a message, or both. */
+export async function updateShipmentTracking(
+  shipmentId: string,
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const admin = await requireAdmin();
+
+  const result = await runAction(() =>
+    transaction(async (client) => {
+      // Empty leaves each order at its own stage.
+      const status = (form.get('status') || null) as OrderStatus | null;
+      if (status && !isPaid(status)) throw new UserError('اختار مرحلة صحيحة.');
+      const message = trackingMessage(form);
+      if (!status && !message) throw new UserError('اختار مرحلة أو اكتب رسالة.');
+      if (!isUuid(shipmentId)) throw new UserError('الشحنة غير موجودة.');
+
+      const { rows: orders } = await client.query<{ id: string; status: OrderStatus }>(
+        `SELECT id, status FROM orders
+         WHERE shipment_id = $1 AND status <> 'delivered'
+         ORDER BY id
+         FOR UPDATE`,
+        [shipmentId],
+      );
+      if (!orders.length) throw new UserError('مفيش في الشحنة طلبات لسه ما اتسلمتش.');
+
+      for (const order of orders) {
+        if (message) await addTracking(client, order.id, admin.id, message);
+        if (status && status !== order.status) {
+          await client.query('UPDATE orders SET status = $2 WHERE id = $1', [order.id, status]);
+          await recordOrderEvent(client, {
+            orderId: order.id,
+            adminId: admin.id,
+            type: 'status_changed',
+            from: order.status,
+            to: status,
+          });
+        }
+      }
+      return `تم تحديث ${orders.length} طلب، والعملاء شايفين التحديث.`;
     }),
   );
 

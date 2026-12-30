@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ActionForm } from '@/components/ActionForm';
-import { Badge, Field, Ltr, Meter, PageHeader } from '@/components/ui';
+import { Badge, Field, Ltr, PageHeader } from '@/components/ui';
 import { type SearchParams, first } from '@/features/orders/filters';
 import { NewShipmentFields } from '@/features/shipments/ShipmentFields';
 import { createShipment } from '@/features/shipments/actions';
@@ -56,7 +56,7 @@ export default async function ShipmentsPage({
             type="search"
             name="q"
             defaultValue={search}
-            placeholder="اسم الشحنة أو رقم التتبع أو الطلب"
+            placeholder="اسم الشحنة أو رقمها أو رقم الطلب"
           />
         </Field>
         <Field label="الحالة">
@@ -87,7 +87,6 @@ export default async function ShipmentsPage({
                 <th>الحالة</th>
                 <th>السعة</th>
                 <th>القيمة</th>
-                <th>شركة الشحن</th>
                 <th>التواريخ</th>
               </tr>
             </thead>
@@ -106,20 +105,10 @@ export default async function ShipmentsPage({
                     <Badge {...SHIPMENT_STATUS[shipment.status]} />
                   </td>
                   <td>
-                    <Meter label="القطع" value={shipment.pieces} max={shipment.max_items} />
-                    <span className="muted small">
-                      {shipment.orders} من {shipment.max_orders} طلب
-                    </span>
+                    {formatNumber(shipment.orders)} طلب
+                    <div className="muted small">{formatNumber(shipment.pieces)} قطعة</div>
                   </td>
                   <td className="number">{formatEgp(shipment.value_egp)}</td>
-                  <td>
-                    {shipment.carrier ?? <span className="muted">غير محدد</span>}
-                    {shipment.tracking_number && (
-                      <div className="muted small">
-                        <Ltr>{shipment.tracking_number}</Ltr>
-                      </div>
-                    )}
-                  </td>
                   <td className="number small">
                     <div>الإنشاء: {formatDate(shipment.created_at)}</div>
                     <div>

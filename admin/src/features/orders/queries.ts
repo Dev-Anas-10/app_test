@@ -75,6 +75,22 @@ export async function listOrders(
   return { orders, total: count.total };
 }
 
+/** The order below this one in the list with these filters, or null if it is the last. */
+export async function getNextOrderId(id: string, filters: OrderFilters): Promise<string | null> {
+  const { where, values } = buildOrderWhere(filters);
+  const [next] = await query<{ id: string }>(
+    `SELECT o.id
+     ${ORDER_JOINS}
+     JOIN orders shown ON shown.id = $${values.length + 1}
+     ${where ? `${where} AND` : 'WHERE'}
+       (o.created_at < shown.created_at OR (o.created_at = shown.created_at AND o.id > shown.id))
+     ORDER BY o.created_at DESC, o.id
+     LIMIT 1`,
+    [...values, id],
+  );
+  return next?.id ?? null;
+}
+
 /** How many orders are in each status, read once per request. */
 export const countOrdersByStatus = cache(async (): Promise<Partial<Record<OrderStatus, number>>> => {
   const rows = await query<{ status: OrderStatus; count: number }>(

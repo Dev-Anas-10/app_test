@@ -11,55 +11,19 @@ import {
   isUuid,
   optionalDate,
   optionalText,
-  optionalUrl,
-  requiredNumber,
   requiredText,
   uuidList,
 } from '@/lib/form';
-import {
-  type OrderStatus,
-  SHIPMENT_STATUS,
-  type ShipmentStatus,
-  isKeyOf,
-  isPaid,
-} from '@/lib/labels';
+import { type OrderStatus, SHIPMENT_STATUS, isKeyOf, isPaid } from '@/lib/labels';
 
-interface LockedShipment {
-  name: string;
-  status: ShipmentStatus;
-  max_items: number;
-  max_orders: number;
-}
-
-async function lockShipment(client: PoolClient, id: string): Promise<LockedShipment> {
+async function lockShipment(client: PoolClient, id: string): Promise<{ name: string }> {
   const { rows } = isUuid(id)
-    ? await client.query<LockedShipment>(
-        'SELECT name, status, max_items, max_orders FROM shipments WHERE id = $1 FOR UPDATE',
-        [id],
-      )
+    ? await client.query<{ name: string }>('SELECT name FROM shipments WHERE id = $1 FOR UPDATE', [
+        id,
+      ])
     : { rows: [] };
   if (!rows[0]) throw new UserError('الشحنة غير موجودة.');
   return rows[0];
-}
-
-async function checkCapacity(
-  client: PoolClient,
-  shipmentId: string,
-  limits: { max_items: number; max_orders: number },
-): Promise<void> {
-  const { rows } = await client.query<{ orders: number; pieces: number }>(
-    `SELECT count(DISTINCT o.id)::int AS orders, coalesce(sum(i.quantity), 0)::int AS pieces
-     FROM orders o
-     LEFT JOIN order_items i ON i.order_id = o.id AND i.status = 'available'
-     WHERE o.shipment_id = $1`,
-    [shipmentId],
-  );
-  const { orders, pieces } = rows[0];
-  if (orders > limits.max_orders || pieces > limits.max_items) {
-    throw new UserError(
-      `سعة الشحنة مش كفاية: هيكون فيها ${orders} طلب من ${limits.max_orders}، و${pieces} قطعة من ${limits.max_items}.`,
-    );
-  }
 }
 
 /** Moves the chosen orders into a shipment, or out of any shipment ('none'). */
@@ -74,9 +38,6 @@ export async function assignOrders(_state: ActionState, form: FormData): Promise
       if (typeof target !== 'string' || !target) throw new UserError('اختار الشحنة.');
 
       const shipment = target === 'none' ? null : await lockShipment(client, target);
-      if (shipment?.status === 'completed') {
-        throw new UserError('الشحنة مكتملة ولا يمكن إضافة طلبات لها.');
-      }
 
       const { rows: orders } = await client.query<{
         id: string;
@@ -105,7 +66,6 @@ export async function assignOrders(_state: ActionState, form: FormData): Promise
         moving.map((order) => order.id),
         shipmentId,
       ]);
-      if (shipment) await checkCapacity(client, target, shipment);
 
       const { rows: previous } = await client.query<{ id: string; name: string }>(
         'SELECT id, name FROM shipments WHERE id = ANY($1::uuid[])',
@@ -128,20 +88,6 @@ export async function assignOrders(_state: ActionState, form: FormData): Promise
 
   revalidatePath('/', 'layout');
   return result;
-}
-
-function readShipment(form: FormData) {
-  return {
-    name: requiredText(form, 'name', 'اسم الشحنة'),
-    max_items: requiredNumber(form, 'maxItems', 'أقصى عدد قطع', { min: 1, max: 100_000, integer: true }),
-    max_orders: requiredNumber(form, 'maxOrders', 'أقصى عدد طلبات', { min: 1, max: 10_000, integer: true }),
-    carrier: optionalText(form, 'carrier'),
-    trackingNumber: optionalText(form, 'trackingNumber'),
-    trackingUrl: optionalUrl(form, 'trackingUrl', 'رابط التتبع'),
-    estimatedArrival: optionalDate(form, 'estimatedArrival', 'تاريخ الوصول المتوقع'),
-    notes: optionalText(form, 'notes'),
-    actualArrival: optionalDate(form, 'actualArrival', 'تاريخ الوصول الفعلي'),
-  };
 }
 
 /** Creates a shipment with its name and expected date. The rest is filled in on its page. */
@@ -180,16 +126,20 @@ export async function updateShipment(
       const status = form.get('status');
       if (!isKeyOf(SHIPMENT_STATUS, status)) throw new UserError('اختار حالة صحيحة.');
 
-      const shipment = readShipment(form);
       await lockShipment(client, shipmentId);
-      await checkCapacity(client, shipmentId, shipment);
       await client.query(
         `UPDATE shipments
-         SET name = $3, max_items = $4, max_orders = $5, carrier = $6, tracking_number = $7,
-             tracking_url = $8, estimated_arrival_date = $9, admin_notes = $10,
-             actual_arrival_date = $11, status = $2
+         SET status = $2, name = $3, estimated_arrival_date = $4, actual_arrival_date = $5,
+             admin_notes = $6
          WHERE id = $1`,
-        [shipmentId, status, ...Object.values(shipment)],
+        [
+          shipmentId,
+          status,
+          requiredText(form, 'name', 'اسم الشحنة'),
+          optionalDate(form, 'estimatedArrival', 'تاريخ الوصول المتوقع'),
+          optionalDate(form, 'actualArrival', 'تاريخ الوصول الفعلي'),
+          optionalText(form, 'notes'),
+        ],
       );
       return 'تم حفظ بيانات الشحنة.';
     }),

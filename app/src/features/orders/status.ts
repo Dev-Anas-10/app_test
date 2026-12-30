@@ -94,13 +94,3 @@ export const ORDER_STEPS: { label: string; statuses: OrderStatus[]; icon: string
   },
   { label: 'الاستلام', statuses: ['delivered'], icon: 'M3 11 12 4l9 7v9H3zM9 20v-6h6v6' },
 ];
-
-export const SHIPMENT_STATUS = {
-  preparing: 'بتتجهز للشحن',
-  purchased: 'اتشترت من شي إن',
-  in_transit: 'في الشحن الدولي لمصر',
-  customs: 'في التخليص الجمركي',
-  arrived_local: 'وصلت المخزن في مصر',
-  out_for_delivery: 'بتتوزع على العملاء',
-  completed: 'اكتملت',
-} as const;

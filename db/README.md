@@ -9,7 +9,7 @@ PostgreSQL 13 or newer. The migrations are plain SQL and need no extensions.
 | `users` | Customers and admins, with one saved address | |
 | `store_settings` | Pricing, payment window and support contacts (one row) | |
 | `payment_accounts` | InstaPay and wallet accounts customers pay to | |
-| `shipments` | Batches that group paid orders | |
+| `shipments` | Batches that group paid orders. The dashboard uses the statuses `preparing`, `purchased`, `in_transit` and `arrived_local`, and no longer uses the limits, carrier or tracking columns | |
 | `orders` | Customer orders, with their own rates and totals | `users`, `shipments` |
 | `order_items` | Products in an order | `orders` |
 | `payments` | Transfers reported by customers | `orders` |

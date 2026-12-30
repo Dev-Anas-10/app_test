@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionForm } from '@/components/ActionForm';
-import { Badge, Card, Field, Ltr, Meter, PageHeader } from '@/components/ui';
+import { Badge, Card, Details, Field, Ltr, PageHeader } from '@/components/ui';
+import { TrackingFields } from '@/features/orders/TrackingFields';
+import { updateShipmentTracking } from '@/features/orders/actions';
 import { ShipmentFields } from '@/features/shipments/ShipmentFields';
 import { assignOrders, deleteShipment, updateShipment } from '@/features/shipments/actions';
 import {
@@ -14,7 +16,7 @@ import {
 import { requireAdmin } from '@/lib/auth';
 import { formatDate } from '@/lib/dates';
 import { isUuid, safeUrl } from '@/lib/form';
-import { formatEgp } from '@/lib/format';
+import { formatEgp, formatNumber } from '@/lib/format';
 import { ORDER_STATUS, SHIPMENT_STATUS } from '@/lib/labels';
 
 export const metadata: Metadata = { title: 'تفاصيل الشحنة' };
@@ -26,7 +28,6 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
   if (!shipment) notFound();
 
   const [orders, ready] = await Promise.all([listShipmentOrders(id), listOrdersReadyToShip()]);
-  const trackingUrl = safeUrl(shipment.tracking_url);
 
   return (
     <>
@@ -39,11 +40,6 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
           </>
         }
       >
-        {trackingUrl && (
-          <a className="button" href={trackingUrl} target="_blank" rel="noopener noreferrer">
-            تتبع الشحنة
-          </a>
-        )}
         <a className="button" href={`/shipments/${id}/export`}>
           تصدير الكشف CSV
         </a>
@@ -62,27 +58,49 @@ export default async function ShipmentPage({ params }: { params: Promise<{ id: s
             )}
           </Card>
 
-          {shipment.status !== 'completed' && (
-            <Card title="إضافة طلبات" hint="الطلبات المدفوعة اللي لسه مش في شحنة.">
-              {ready.length === 0 ? (
-                <p className="empty">كل الطلبات المدفوعة موجودة في شحنات.</p>
-              ) : (
-                <OrdersForm orders={ready} target={id} submitLabel="إضافة المختار للشحنة" />
-              )}
-            </Card>
-          )}
+          <Card title="إضافة طلبات" hint="الطلبات المدفوعة اللي لسه مش في شحنة.">
+            {ready.length === 0 ? (
+              <p className="empty">كل الطلبات المدفوعة موجودة في شحنات.</p>
+            ) : (
+              <OrdersForm orders={ready} target={id} submitLabel="إضافة المختار للشحنة" />
+            )}
+          </Card>
         </div>
 
         <div className="stack">
           <Card title="السعة">
-            <div className="stack">
-              <Meter label="القطع" value={shipment.pieces} max={shipment.max_items} />
-              <Meter label="الطلبات" value={shipment.orders} max={shipment.max_orders} />
-              <p>القيمة: {formatEgp(shipment.value_egp)}</p>
-            </div>
+            <Details
+              rows={[
+                ['عدد الطلبات', formatNumber(shipment.orders)],
+                ['عدد القطع', formatNumber(shipment.pieces)],
+                ['القيمة', formatEgp(shipment.value_egp)],
+              ]}
+            />
           </Card>
 
-          <Card title="بيانات الشحنة">
+          {orders.length > 0 && (
+            <Card
+              title="تتبع كل طلبات الشحنة"
+              hint="بيتطبق على كل الطلبات مرة واحدة وبيظهر للعملاء. الطلبات اللي اتسلمت مش بتتغير."
+            >
+              <ActionForm
+                action={updateShipmentTracking.bind(null, id)}
+                className="stack"
+                resetOnSuccess
+              >
+                <TrackingFields />
+                <button
+                  type="submit"
+                  className="button primary"
+                  data-confirm={`تطبيق التحديث على كل طلبات «${shipment.name}»؟`}
+                >
+                  تحديث كل الطلبات
+                </button>
+              </ActionForm>
+            </Card>
+          )}
+
+          <Card title="بيانات الشحنة" hint="للإدارة فقط، ومش بتظهر للعميل.">
             <ActionForm action={updateShipment.bind(null, id)} className="stack">
               <Field label="الحالة">
                 <select name="status" defaultValue={shipment.status}>
