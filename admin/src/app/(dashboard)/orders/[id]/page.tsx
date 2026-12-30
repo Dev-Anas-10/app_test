@@ -51,6 +51,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const canReject = ['pending_review', 'awaiting_payment', 'payment_expired'].includes(order.status);
   const readOnly = order.status === 'delivered';
   const sourceUrl = safeUrl(order.source_url);
+  const appUrl = /^https?:\/\/onelink\.shein\.com\//i.test(order.source_input)
+    ? order.source_input
+    : null;
 
   return (
     <>
@@ -66,6 +69,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {sourceUrl && (
           <a className="button" href={sourceUrl} target="_blank" rel="noopener noreferrer">
             فتح السلة في شي إن
+          </a>
+        )}
+        {appUrl && (
+          <a className="button" href={appUrl} target="_blank" rel="noopener noreferrer">
+            فتح السلة في شي إن موبايل
           </a>
         )}
         <Link className="button" href="/orders">

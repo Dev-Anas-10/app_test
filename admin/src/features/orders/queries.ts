@@ -167,6 +167,8 @@ export interface OrderDetail {
   shipping_governorate: string | null;
   shipping_address: string | null;
   customer_notes: string | null;
+  /** The link the customer pasted, usually a onelink that opens the SHEIN app. */
+  source_input: string;
   source_url: string;
   sar_to_egp_rate: number;
   profit_margin_percent: number;
@@ -244,7 +246,7 @@ export async function getOrder(id: string) {
     query<OrderDetail>(
       `SELECT o.id, o.order_number, ${SHOWN_STATUS} AS status, o.updated_at::text AS version, u.email,
               o.customer_name, o.customer_phone, o.shipping_governorate, o.shipping_address,
-              o.customer_notes, o.source_url, o.sar_to_egp_rate, o.profit_margin_percent,
+              o.customer_notes, o.source_input, o.source_url, o.sar_to_egp_rate, o.profit_margin_percent,
               o.service_fee_percent, o.shipping_fee_egp, o.payment_fee_egp, o.total_egp, o.payment_plan, o.payment_due_at,
               o.admin_comment, o.rejection_reason, o.reviewed_at,
               reviewer.full_name AS reviewer_name,
